@@ -26,6 +26,15 @@
     autoConnectIde = false;
     worktree.baseRef = "fresh";
 
+    # Claude Code registers this marketplace and installs the plugin at the
+    # next session start, so no manual `claude plugin install` is needed.
+    extraKnownMarketplaces = {
+      plannotator.source = {source = "github"; repo = "backnotprop/plannotator";};
+    };
+    enabledPlugins = {
+      "plannotator@plannotator" = true;
+    };
+
     permissions = let
       mutating = [
         "create" "edit" "comment" "merge" "close" "reopen" "review" "delete" "ready"
