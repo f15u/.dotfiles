@@ -6,7 +6,7 @@
     wantedBy = ["default.target"];
     unitConfig.ConditionPathExists = "%h/.vnc/passwd";
     serviceConfig = {
-      ExecStart = "${pkgs.x11vnc}/bin/x11vnc -display :0 -auth guess -localhost -rfbauth %h/.vnc/passwd -rfbport 5900 -forever -shared -noxdamage";
+      ExecStart = "${pkgs.x11vnc}/bin/x11vnc -display :0 -auth %h/.Xauthority -localhost -rfbauth %h/.vnc/passwd -rfbport 5900 -forever -shared -noxdamage";
       Restart = "always";
       RestartSec = 5;
     };
