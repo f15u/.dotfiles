@@ -12,6 +12,7 @@
     ./module/1password/default.nix
     ./module/pipewire/default.nix
     ./module/blocky/default.nix
+    ./module/tailscale/default.nix
     ./module/cinnamon/default.nix
     ./module/claude/system.nix
   ];
