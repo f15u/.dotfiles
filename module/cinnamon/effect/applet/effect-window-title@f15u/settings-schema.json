@@ -1,0 +1,28 @@
+{
+    "title-mode": {
+        "type": "combobox",
+        "description": "Label content",
+        "default": "window-title",
+        "options": {
+            "Window title": "window-title",
+            "Application name": "app-name",
+            "Nothing": "none"
+        },
+        "value": "window-title"
+    },
+    "max-length": {
+        "type": "spinbutton",
+        "description": "Maximum label length (characters, 0 = unlimited)",
+        "default": 60,
+        "min": 0,
+        "max": 200,
+        "step": 5,
+        "value": 60
+    },
+    "empty-text": {
+        "type": "entry",
+        "description": "Text shown when no window is focused",
+        "default": "Desktop",
+        "value": "Desktop"
+    }
+}

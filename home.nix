@@ -22,6 +22,7 @@ in {
     ./module/polypane/default.nix
     ./module/ai-skills/default.nix
     ./module/cinnamon/monitors.nix
+    ./module/cinnamon/effect
     ./module/kitty/default.nix
     ./module/ghostty/default.nix
     ./module/fastpotify/default.nix

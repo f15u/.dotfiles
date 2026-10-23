@@ -1,0 +1,7 @@
+{
+  "title": {
+    "mode": "window-title",
+    "maxLength": 60,
+    "emptyText": "Desktop"
+  }
+}

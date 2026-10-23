@@ -49,6 +49,9 @@
   } @ inputs: {
     formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt;
 
+    packages.x86_64-linux.effect-cinnamon =
+      nixpkgs.legacyPackages.x86_64-linux.callPackage ./module/cinnamon/effect/package.nix {};
+
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
       specialArgs = {inherit inputs;};
 

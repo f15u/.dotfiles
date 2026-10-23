@@ -1,0 +1,7 @@
+{
+    "uuid": "effect-window-title@f15u",
+    "name": "Effect Window Title",
+    "description": "Shows the active window name, computed by the effect-cinnamon daemon from live window snapshots.",
+    "icon": "cs-applets",
+    "max-instances": -1
+}

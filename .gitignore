@@ -2,3 +2,5 @@ result
 result-*
 
 secret.nix
+module/cinnamon/effect/dist/
+module/cinnamon/effect/node_modules/
