@@ -33,6 +33,7 @@
     };
     enabledPlugins = {
       "plannotator@plannotator" = true;
+      "cc-plugin-sec-default@builtin" = false;
     };
 
     permissions = let
