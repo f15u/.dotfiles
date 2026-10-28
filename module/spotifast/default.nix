@@ -3,7 +3,7 @@
   lib,
   ...
 }: let
-  version = "0.14.1";
+  version = "0.14.2";
   target = "x86_64-unknown-linux-gnu";
 
   # dlopen'd at run time, so absent from the binary's NEEDED entries and
@@ -24,7 +24,7 @@
 
     src = pkgs.fetchurl {
       url = "https://github.com/crmne/spotifast/releases/download/v${version}/spotifast-v${version}-${target}.tar.gz";
-      hash = "sha256-+Ev6R+3RiEM7oiSxnjJuCjaLqkWaFNlBTemOWadg3Lw=";
+      hash = "sha256-IrhUHJOicRDau4rmD6QTNxHLZ0AUokoFocGs6AlaFTY=";
     };
 
     nativeBuildInputs = [pkgs.autoPatchelfHook pkgs.makeWrapper];
