@@ -15,7 +15,7 @@
   # plannotator reads this at session start. It writes the file itself, so force
   # re-links it on switch.
   home.file.".plannotator/config.json" = {
-    text = builtins.toJSON {claudeCodeMod = false;};
+    text = builtins.toJSON {inboxReminder = false;};
     force = true;
   };
 }

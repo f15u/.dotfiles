@@ -1,7 +1,13 @@
 # /etc is the only place Claude reads managed settings but never writes them.
 # A read-only ~/.claude/settings.json hits data-loss bug claude-code#88307, and
 # home-manager cannot own /etc, so this is NixOS, not the HM module (./default.nix).
-{...}: {
+{
+  inputs,
+  pkgs,
+  ...
+}: let
+  plannotator = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.plannotator;
+in {
   environment.etc."claude-code/managed-settings.json".text = builtins.toJSON {
     disableRemoteControl = true;
     includeCoAuthoredBy = false;
@@ -26,14 +32,17 @@
     autoConnectIde = false;
     worktree.baseRef = "fresh";
 
-    # Claude Code registers this marketplace and installs the plugin at the
-    # next session start, so no manual `claude plugin install` is needed.
-    extraKnownMarketplaces = {
-      plannotator.source = {source = "github"; repo = "backnotprop/plannotator";};
+    # plannotator is a mod. Claude Code treats a mod as the organization's only when
+    # managed settings enable it from a directory marketplace at an absolute path
+    # and the marketplace lists it by relative path. Only then does it run ahead of
+    # the built-in guard (cc-plugin-sec-default), which otherwise skips its
+    # classic.* and prompt.context hooks. The store path is read-only and pinned
+    # to the same release as the plannotator binary.
+    extraKnownMarketplaces.plannotator.source = {
+      source = "directory";
+      path = "${plannotator.src}";
     };
-    enabledPlugins = {
-      "plannotator@plannotator" = true;
-    };
+    enabledPlugins."plannotator@plannotator" = true;
 
     permissions = let
       mutating = [
