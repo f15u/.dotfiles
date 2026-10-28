@@ -12,6 +12,17 @@ I use `herdr`, so always use it for creating worktrees so they're shown in the T
 
 Commit with the default git identity. Never add Claude as author or co-author.
 
+## Research
+
+When I say "research", find and validate EVERY claim before you state it. I cannot double-check each statement.
+
+- Fetch the full index first (llms.txt, sitemap, repo tree). Read every relevant page in full. Ask fetch tools for verbatim content, not summaries.
+- Never claim "X does not exist" or "X is not documented" after a partial read.
+- Never write "I didn't test" or "I don't know if". Verify the claim: read the source, run it, search more.
+- If real effort cannot verify a claim, say what you tried and ask me.
+- Never bypass blocks (bot checks, spoofed User-Agent). Stop and ask.
+- Before the final answer, re-check each claim against its evidence.
+
 ## Documentation
 
 - Never create .md files unless explicitly asked.
