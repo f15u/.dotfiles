@@ -24,13 +24,25 @@
   boot.loader.systemd-boot.configurationLimit = 5;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  boot.kernelParams = [
-    "nvidia-drm.modeset=1"
-    "nvidia-drm.fbdev=1"
-    "nvidia.NVreg_EnablePageAttributeTable=1"
-  ];
+  boot.kernel.sysctl = {
+    "vm.swappiness" = 180;
+    "vm.page-cluster" = 0;
+    "net.core.default_qdisc" = "fq";
+    "net.ipv4.tcp_congestion_control" = "bbr";
+  };
 
   zramSwap.enable = true;
+
+  services.earlyoom = {
+    enable = true;
+    freeMemThreshold = 5;
+  };
+
+  services.journald.settings.Journal.SystemMaxUse = "500M";
+
+  fileSystems."/".options = [ "noatime" ];
+
+  systemd.services.NetworkManager-wait-online.enable = false;
 
   nix = {
     gc = {
@@ -46,6 +58,8 @@
 
     settings = {
       auto-optimise-store = false;
+      min-free = 5368709120; # 5GiB
+      max-free = 21474836480; # 20GiB
 
       experimental-features = [
         "nix-command"
@@ -141,7 +155,8 @@
     powerManagement.enable = false;
     powerManagement.finegrained = false;
     open = true; # Use open kernel modules (Turing+ supported)
-    package = config.boot.kernelPackages.nvidiaPackages.beta;
+    nvidiaPersistenced = true;
+    package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
 
   programs.zsh.enable = true;

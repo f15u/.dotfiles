@@ -31,7 +31,7 @@
 
       # Cache DNS responses
       caching = {
-        minTime = "5m";
+        minTime = "0";
         maxTime = "30m";
         prefetching = true;
       };
@@ -48,11 +48,4 @@
 
   # Prevent NetworkManager from overwriting DNS
   networking.networkmanager.dns = "none";
-
-  # Open DNS port in firewall
-  networking.firewall.allowedTCPPorts = [
-    53
-    4000
-  ];
-  networking.firewall.allowedUDPPorts = [53];
 }
