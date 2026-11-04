@@ -7,7 +7,7 @@ Skills vendored in repo. Nix symlinks `skills/agents` and `skills/claude` to `~/
 - `skills/agents/<name>` = real files.
 - `skills/claude/<name>` = symlink `../agents/<name>`.
 - `.claude/skills` = symlink `../skills/agents`. Lets `skills` CLI manage `skills/agents` from this dir. Nix ignores it.
-- `skills-lock.json` = source and hash per CLI-managed skill. Skills without entry: update by hand.
+- `skills-lock.json` = source and hash per skill. Every skill in `skills/agents` has an entry.
 
 ## Add Skill
 
@@ -27,5 +27,7 @@ Run from `~/.dotfiles/module/ai-skills`.
 1. `pnpm dlx skills update --project --yes`
 2. `git diff --stat .`. Review.
 3. No commit unless asked. Live after: `sudo nixos-rebuild switch --flake .#nixos`.
+
+Remove skill: `pnpm dlx skills remove <name> -a claude-code --yes`, then `rm skills/claude/<name>` (dangling link).
 
 Update compares upstream hash with lock hash. It overwrites local edits only when upstream changed.

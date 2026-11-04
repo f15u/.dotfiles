@@ -2,12 +2,12 @@
 #
 # There are two links in this chain and they are policed separately:
 #
-#   SKILL.md  ->  README.md          scripts/check-pattern-count.sh (every push)
-#   README.md ->  promo surfaces     this manifest (.github/workflows/promo-drift.yml)
+#   references/patterns.md  ->  README.md          scripts/check-pattern-count.sh (every push)
+#   README.md               ->  promo surfaces     this manifest (.github/workflows/promo-drift.yml)
 #
 # The first link derives the count from the catalog, so the README cannot lie
-# about SKILL.md. The second link is the one that actually rots: a release moves
-# the number here, the four surfaces below sit still, and nothing in *their*
+# about references/patterns.md. The second link is the one that actually rots: a release moves
+# the number here, the copies below sit still, and nothing in *their*
 # repos changes — so no pre-commit hook over there can ever fire on it. That is
 # why this check is a release/cron job and not a hook.
 #
@@ -21,13 +21,17 @@
 # conorbronsdon.com/builds is deliberately absent for exactly that reason: it
 # floors both counts, so there is nothing to keep in sync. It is also the one
 # private surface, and excluding it keeps this check free of any credential.
+#
+# The conorbronsdon profile README is absent too: it now describes the skill
+# without quoting either count, so a tracked copy there can only report
+# "pattern did not match". Re-add it if the profile starts quoting a number.
 
 facts:
   - name: avoid-ai-pattern-count
     type: integer
     note: >
       The human-facing prose-catalog category count. Canonical is the README
-      bullet, which check-pattern-count.sh derives from SKILL.md's `###` entries
+      bullet, which check-pattern-count.sh derives from references/patterns.md's `###` entries
       under "What to remove or fix". This is NOT the detector engine's `type`
       category count — that number is deliberately different and the mapping
       lives in detector/CATEGORIES.md. Never reconcile the two.
@@ -41,15 +45,13 @@ facts:
         pattern: '(\d+) pattern categories'
       - file: ../ai-tools-for-creators/README.md
         pattern: '(\d+) pattern categories'
-      - file: ../conorbronsdon/README.md
-        pattern: '(\d+) pattern categories'
 
   - name: avoid-ai-replacement-table
     type: integer
     note: >
       Word replacement table entry count (Tier 1 + 2 + 3 data rows; the Tier 3
       *phrases* table is counted separately in the README bullet and excluded
-      here). Canonical is the README bullet, derived from SKILL.md by
+      here). Canonical is the README bullet, derived from references/patterns.md by
       check-pattern-count.sh. agent-skills is absent below on purpose: it cites
       the pattern count but not this one.
     canonical:
@@ -57,6 +59,4 @@ facts:
       pattern: '\*\*(\d+)-entry word replacement table'
     copies:
       - file: ../ai-tools-for-creators/README.md
-        pattern: '(\d+)-entry replacement table'
-      - file: ../conorbronsdon/README.md
         pattern: '(\d+)-entry replacement table'

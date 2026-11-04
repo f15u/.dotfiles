@@ -1,6 +1,6 @@
 # Cursor Rule — avoid-ai-writing
 
-Drop-in [Cursor](https://cursor.sh) rule that ports the [`avoid-ai-writing`](../SKILL.md) skill to Cursor's `.mdc` rule format. Functionally identical to the upstream skill — same tier vocabulary, same context profiles, same detect / rewrite modes.
+Drop-in [Cursor](https://cursor.sh) rule that ports the [`avoid-ai-writing`](../SKILL.md) skill to Cursor's `.mdc` rule format, with the same rules, tier vocabulary, context profiles, and detect / rewrite modes. The port ships without the skill's scripts, so three mechanical checks become manual steps the rule reports as unverified: the preservation validator, the `--style` config checker, and the quote-mark normalizer. A `--style` config must be given as a path, since the bundled example configs are not included.
 
 ## Install
 
@@ -28,4 +28,4 @@ If you're on a Cursor version that still uses `.cursorrules` (single file at rep
 
 ## Updating
 
-This file is generated from [`SKILL.md`](../SKILL.md) by [`scripts/sync-cursor-rules.sh`](../scripts/sync-cursor-rules.sh): Cursor-specific frontmatter (with the version derived from SKILL.md), plus three portability rewrites for spans that reference files in this repo — a copied-out rule can't run `node detector/validate.js`, so that check becomes a manual one. CI regenerates the rule on every SKILL.md change and fails when the committed copy drifts, so the two can no longer diverge silently. (They did once: this port sat at v3.16.0 while SKILL.md reached v3.22.3, which is what bought the guard.) Don't edit the `.mdc` by hand — edit SKILL.md and re-run the script.
+This file and [`dist/avoid-ai-writing.md`](../dist/avoid-ai-writing.md) are generated from `SKILL.md` plus `references/patterns.md`. Run `bash scripts/sync-cursor-rules.sh` after editing either source. The generator first builds the lossless `SKILL.full.md`, then applies six anchored portability rewrites so copied instructions use manual fallbacks where bundled commands are unavailable. CI regenerates all artifacts and fails on drift. Do not edit generated files.

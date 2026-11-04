@@ -35,6 +35,119 @@ t('latinAbbrev:parentheses flags outside parens, not inside (must-not-fire)', ()
   assert.strictEqual(check('Retry a few times (e.g., 3).', { latinAbbrev: 'parentheses' }).hard.length, 0);
 });
 
+// --- punctuation bans (hard): colons, semicolons, emDash:never ---
+t('colons:never exempts footnote definition syntax but checks its prose', () => {
+  assert.deepStrictEqual(check('[^1]: Smith 2020, p. 4.', { colons: 'never' }).hard, []);
+  assert.deepStrictEqual(check('[^1]: Note: inspect the evidence.', { colons: 'never' }).hard,
+    [{ line: 1, rule: 'colon-not-allowed' }]);
+  for (const prefix of ['> ', '> > ']) {
+    assert.deepStrictEqual(check(prefix + '[^1]: Smith 2020, p. 4.', { colons: 'never' }).hard, []);
+    assert.deepStrictEqual(check(prefix + '[^1]: Note: inspect it.', { colons: 'never' }).hard,
+      [{ line: 1, rule: 'colon-not-allowed' }]);
+  }
+});
+t('punctuation bans check escaped prose marks while protecting code', () => {
+  for (const [mark, key, rule] of [[':', 'colons', 'colon-not-allowed'], [';', 'semicolons', 'semicolon-not-allowed']]) {
+    assert.deepStrictEqual(check('The plan\\' + mark + ' evidence matters.', { [key]: 'never' }).hard,
+      [{ line: 1, rule }]);
+    assert.deepStrictEqual(check('Use `a\\' + mark + 'b` in code.', { [key]: 'never' }).hard, []);
+    assert.deepStrictEqual(check('```\na\\' + mark + 'b\n```', { [key]: 'never' }).hard, []);
+  }
+  assert.deepStrictEqual(check('[label]\\: https://example.com', { colons: 'never' }).hard,
+    [{ line: 1, rule: 'colon-not-allowed' }]);
+  assert.deepStrictEqual(check('Meet at 10\\:30 and mix 3\\:1.', { colons: 'never' }).hard, []);
+  for (const mechanics of [{ spellNumbersUpTo: 10 }, { spellNumbersUpTo: 10, colons: 'never', semicolons: 'never' }]) {
+    assert.deepStrictEqual(check('Meet at 10\\:30 and mix 3\\:1.', mechanics).advisory, []);
+  }
+  assert.deepStrictEqual(check('[^1]\\: Smith 2020, p. 4.', { colons: 'never' }).hard,
+    [{ line: 1, rule: 'colon-not-allowed' }]);
+  for (const ref of ['&colon\\;', '&#58\\;', '&#x3a\\;', '&amp\\;', '&semi\\;']) {
+    assert.deepStrictEqual(check('Write ' + ref + ' literally.', { colons: 'never' }).hard, []);
+    assert.deepStrictEqual(check('Write ' + ref + ' literally.', { semicolons: 'never' }).hard,
+      [{ line: 1, rule: 'semicolon-not-allowed' }]);
+  }
+});
+t('colons:never flags a prose colon; times, ratios, URLs, code pass (must-not-fire)', () => {
+  assert.ok(check('I learned one thing: evidence matters.', { colons: 'never' }).hard.some((x) => x.rule === 'colon-not-allowed'));
+  const clean = 'We met at 10:30 and mixed it 3:1 or 1:2:3. See https://example.com and run `a:b` later.';
+  assert.strictEqual(check(clean, { colons: 'never' }).hard.length, 0);
+  assert.strictEqual(check('I learned one thing: evidence matters.', { colons: 'any' }).hard.length, 0);
+});
+t('colons:never exempts mail, telephone, and SMS schemes but preserves prose colons', () => {
+  const links = 'Email mailto:help@example.com or MAILTO:team@example.com, call tel:+12025550123, or sms:+12025550123.';
+  assert.deepStrictEqual(check(links, { colons: 'never' }).hard, []);
+  for (const text of ['Note: evidence matters.', 'note:this is prose.', links + ' Note: follow up.']) {
+    assert.deepStrictEqual(check(text, { colons: 'never' }).hard,
+      [{ line: 1, rule: 'colon-not-allowed' }], text);
+  }
+});
+t('colons:never flags character references that render as prose colons', () => {
+  for (const ref of ['&colon;', '&#58;', '&#00058;', '&#x3a;', '&#X003A;']) {
+    assert.deepStrictEqual(check('Note' + ref + ' evidence matters.', { colons: 'never' }).hard,
+      [{ line: 1, rule: 'colon-not-allowed' }], ref);
+  }
+  assert.deepStrictEqual(check('Meet at 10&#58;30 and mix 3&colon;1. `Note&colon;`', { colons: 'never' }).hard, []);
+  assert.deepStrictEqual(check('See [docs](https://example.com/a&colon;b) and use &amp;.', { colons: 'never' }).hard, []);
+});
+t('colons:never skips table delimiter rows but checks cell text', () => {
+  const table = '| a | b |\n|:---|---:|\n| x | y |\n';
+  assert.strictEqual(check(table, { colons: 'never' }).hard.length, 0);
+  const cell = check('| a | b |\n|---|---|\n| note: x | y |\n', { colons: 'never' }).hard;
+  assert.deepStrictEqual(cell.map((x) => [x.line, x.rule]), [[3, 'colon-not-allowed']]);
+});
+t('colons:never recognizes table alignment inside blockquotes and list items', () => {
+  for (const prefix of ['> ', '>> ', '> > ', '  > ', '>   ', '  > > ']) {
+    const table = ['| a | b |', '|:---|---:|', '| x | y |'].map((line) => prefix + line).join('\n');
+    assert.deepStrictEqual(check(table, { colons: 'never' }).hard, [], prefix);
+    const cell = table.replace('| x | y |', '| note: x | y |');
+    assert.deepStrictEqual(check(cell, { colons: 'never' }).hard,
+      [{ line: 3, rule: 'colon-not-allowed' }], prefix);
+  }
+  const list = '- Summary\n\n  > | a | b |\n  > |:---|---:|\n  > | x | y |\n';
+  assert.deepStrictEqual(check(list, { colons: 'never' }).hard, []);
+  assert.deepStrictEqual(check('> Reminder: inspect the result.', { colons: 'never' }).hard,
+    [{ line: 1, rule: 'colon-not-allowed' }]);
+});
+t('semicolons:never flags a prose semicolon; HTML entities and code pass (must-not-fire)', () => {
+  assert.ok(check('The plan was cut; the gain was never measured.', { semicolons: 'never' }).hard.some((x) => x.rule === 'semicolon-not-allowed'));
+  assert.strictEqual(check('Salt &amp; pepper, &frac12; cup, then `a; b` in code.', { semicolons: 'never' }).hard.length, 0);
+});
+t('semicolons:never exempts only valid, case-sensitive HTML entities', () => {
+  for (const text of ['We fund R&D; the benefits arrive later.', 'We chose AT&T; it starts tomorrow.',
+    'An &unknownEntity; is literal text.', 'An &Amp; is not a valid entity.']) {
+    assert.deepStrictEqual(check(text, { semicolons: 'never' }).hard,
+      [{ line: 1, rule: 'semicolon-not-allowed' }], text);
+  }
+  const entities = 'A&amp;B &AMP; &frac12; &CounterClockwiseContourIntegral; &NotEqualTilde; &#38; &#x26; &#X0026;';
+  assert.deepStrictEqual(check(entities, { semicolons: 'never' }).hard, []);
+  assert.deepStrictEqual(check(entities + ' R&D; follows.', { semicolons: 'never' }).hard,
+    [{ line: 1, rule: 'semicolon-not-allowed' }]);
+});
+t('semicolons:never flags character references that render as semicolons', () => {
+  for (const ref of ['&semi;', '&#59;', '&#00059;', '&#x3b;', '&#X003B;']) {
+    assert.deepStrictEqual(check('The plan changed' + ref + ' the aim stayed.', { semicolons: 'never' }).hard,
+      [{ line: 1, rule: 'semicolon-not-allowed' }], ref);
+  }
+  assert.deepStrictEqual(check('Use `&semi;` or [docs](https://example.com/a&semi;b).', { semicolons: 'never' }).hard, []);
+  assert.deepStrictEqual(check('Literal &amp&semi; still has a semicolon.', { semicolons: 'never' }).hard,
+    [{ line: 1, rule: 'semicolon-not-allowed' }]);
+});
+t('emDash:never is hard; emDash:sparing stays advisory', () => {
+  const text = 'Three tools — Scopus, PubMed, IEEE — were used.';
+  assert.ok(check(text, { emDash: 'never' }).hard.some((x) => x.rule === 'em-dash-not-allowed'));
+  assert.strictEqual(check(text, { emDash: 'sparing' }).hard.length, 0);
+  for (const ref of ['&mdash;', '&#8212;', '&#x2014;']) {
+    assert.ok(check(`It was cut ${ref} oddly.`, { emDash: 'never' }).hard.some((x) => x.rule === 'em-dash-not-allowed'), ref);
+  }
+});
+t('emDash:never treats named references as case-sensitive and numeric references as numeric', () => {
+  assert.deepStrictEqual(check('Invalid &MDASH; and &Mdash; stay literal.', { emDash: 'never' }).hard, []);
+  for (const ref of ['&mdash;', '&#0008212;', '&#X002014;']) {
+    assert.deepStrictEqual(check('Cut ' + ref + ' oddly.', { emDash: 'never' }).hard,
+      [{ line: 1, rule: 'em-dash-not-allowed' }], ref);
+  }
+});
+
 // --- heading case is ADVISORY now (proper nouns make it undecidable) ---
 t('a title-case heading is advisory under headings:sentence, never hard', () => {
   const r = check('# Configure Your Retries\n\ntext', { headings: 'sentence' });
@@ -185,17 +298,31 @@ t('example configs are generic, parse with register + mechanics', () => {
   assert.strictEqual(check('# Configure retries\n\nSet the value.', tech.mechanics).hard.length, 0);
 });
 
+// prose.json is the config users copy for prose; cover its curly-quote direction.
+t('prose.json: straight quotes and apostrophes hard-fail, curly marks pass', () => {
+  const prose = JSON.parse(fs.readFileSync(EX('prose.json'), 'utf8')).mechanics;
+  const straight = check('He said "hello" and it\'s done.\n', prose).hard.map((x) => x.rule);
+  assert.ok(straight.includes('double-quote-should-be-curly'));
+  assert.ok(straight.includes('apostrophe-should-be-curly'));
+  assert.strictEqual(check('He said “hello” and it’s done.\n', prose).hard.length, 0);
+});
+
 // --- CLI exit codes: 0 clean, 1 hard, 2 tool error ---
 const cli = (mdText, cfgArg) => {
-  const f = path.join(os.tmpdir(), `cs-${passed}-${Math.floor(process.hrtime()[1])}.md`);
-  fs.writeFileSync(f, mdText);
-  const r = spawnSync('node', [path.join(__dirname, 'check-style.js'), f, '--config', cfgArg], { encoding: 'utf8' });
-  fs.unlinkSync(f);
-  return r.status;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-cli-one-'));
+  const f = path.join(dir, 'input.md');
+  try {
+    fs.writeFileSync(f, mdText);
+    return spawnSync('node', [path.join(__dirname, 'check-style.js'), f, '--config', cfgArg], { encoding: 'utf8' }).status;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 };
 t('CLI exits 0 clean, 1 on a hard violation, 2 on a tool error', () => {
   assert.strictEqual(cli('# ok\n\nplain text', 'technical'), 0);
   assert.strictEqual(cli('# ok\n\nuse the “curly” quote', 'technical'), 1); // technical => quotes straight
+  assert.strictEqual(cli('# ok\n\nuse the “curly” quote', 'prose'), 0); // prose => quotes curly
+  assert.strictEqual(cli('# ok\n\nuse the "straight" quote', 'prose'), 1);
   assert.strictEqual(cli('# ok\n\ntext', 'no-such-guide'), 2);
 });
 
@@ -230,6 +357,15 @@ t('CLI: a file named like the config value is still reachable (not filtered by v
   // `--config technical` resolves to examples/; the positional file also named `technical`
   // must be read and checked (clean => 0), not treated as unreachable.
   assert.strictEqual(cliRaw({ technical: '# ok\n\nplain text' }, ['technical', '--config', 'technical']), 0);
+});
+
+t('malformed inline links leave following prose visible to style checks', () => {
+  for (const gap of ['\n', '\r\n', ' ']) {
+    assert.ok(check('[x](url' + gap + 'This is "actual prose")', { quotes: 'curly' }).hard.length > 0);
+    assert.ok(check('[x](url' + gap + 'This is “actual prose”)', { quotes: 'straight' }).hard.length > 0);
+    assert.ok(check('[x](url' + gap + 'This is prose, e.g., this)', { latinAbbrev: 'never' }).hard.length > 0);
+  }
+  assert.strictEqual(check('[x](url\n "Title")', { quotes: 'curly' }).hard.length, 0);
 });
 
 // --- indented code blocks (masked) vs lazy continuation and list content (prose) ---
