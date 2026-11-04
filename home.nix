@@ -17,6 +17,8 @@ in {
     ./module/direnv/default.nix
     ./module/vscodium/default.nix
     ./module/helix/default.nix
+    ./module/lazygit/default.nix
+    ./module/herdr/default.nix
     ./module/librewolf/default.nix
     ./module/claude/default.nix
     ./module/opencode/default.nix
