@@ -4,7 +4,7 @@
 
     settings = {
       font-family = "IoskeleyMonoTerm Nerd Font Mono";
-      font-size = 14;
+      font-size = 13;
 
       # Slashed zero.
       font-feature = "zero";
