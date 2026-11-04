@@ -10,6 +10,10 @@
   repoDir = "${config.home.homeDirectory}/.dotfiles/module/ai-skills";
   linkRepo = rel: config.lib.file.mkOutOfStoreSymlink "${repoDir}/${rel}";
   linkSkills = sub: linkRepo "skills/${sub}";
+
+  # JVM for the statechart skill's TLC runs. Not used directly; only the skill
+  # needs it, but Nix provides it so the skill does not fetch Java itself.
+  jdk = pkgs.javaPackages.compiler.temurin-bin.jdk-25;
 in {
   # Writable symlinks -> repo working tree.
   home.file = {
@@ -39,5 +43,17 @@ in {
 
   xdg.configFile."opencode/skills".source = linkSkills "agents";
 
-  home.packages = [pkgs.pnpm];
+  home.packages = [
+    pkgs.pnpm
+    # JVM and TLC are only here for the statechart skill; not used directly.
+    jdk
+    pkgs.tlaplus
+  ];
+
+  # Point statechart at the Nix-provided TLC jar and Java so it skips mise's
+  # first-run download (and works offline).
+  home.sessionVariables = {
+    TLA2TOOLS = "${pkgs.tlaplus}/share/java/tla2tools.jar";
+    JAVA = "${jdk}/bin/java";
+  };
 }
