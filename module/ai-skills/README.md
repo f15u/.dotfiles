@@ -1,35 +1,31 @@
 # AI skills
 
-Skills vendored in repo. Nix symlinks them to `~/.agents/skills`, `~/.claude/skills`, `~/.config/opencode/skills`. Never write via those paths.
+Skills vendored in repo. Nix symlinks `skills/agents` and `skills/claude` to `~/.agents/skills`, `~/.claude/skills`, `~/.config/opencode/skills`. Never write via those paths.
 
 ## Layout
 
 - `skills/agents/<name>` = real files.
 - `skills/claude/<name>` = symlink `../agents/<name>`.
+- `.claude/skills` = symlink `../skills/agents`. Lets `skills` CLI manage `skills/agents` from this dir. Nix ignores it.
+- `skills-lock.json` = source and hash per CLI-managed skill. Skills without entry: update by hand.
 
 ## Add Skill
 
-Agent: do this, no ask user.
+Agent: do this, no ask user. Run all from `~/.dotfiles/module/ai-skills`.
 
-1. `mkdir -p /tmp/skillinst && cd /tmp/skillinst && pnpm dlx skills add <owner/repo> --skill <name> -a claude-code --yes --copy`
-2. Result in `/tmp/skillinst/.claude/skills/<name>`. Ignore `skills-lock.json`.
-3. `cd ~/.dotfiles/module/ai-skills/skills`
-4. `cp -r /tmp/skillinst/.claude/skills/<name> agents/<name>`
-5. `ln -s ../agents/<name> claude/<name>`
-6. Check no `node_modules` in copy.
-7. No commit unless asked. Live after switch (last step below).
+1. `pnpm dlx skills add <owner/repo> --skill <name> -a claude-code --yes --copy`
+2. `ln -s ../agents/<name> skills/claude/<name>`
+3. Check no `node_modules` in `skills/agents/<name>`.
+4. No commit unless asked. Live after: `sudo nixos-rebuild switch --flake .#nixos`.
 
-Example: poteto `statechart` = `cursor/plugins`, skill `statechart`.
+Example: poteto statechart = `cursor/plugins`, skill `statechart`.
 
-## Update Skill
+## Update Skills
 
-Repo has no `skills-lock.json`, so `skills update` cannot run here. Re-add in tmp dir, sync over vendored copy.
+Run from `~/.dotfiles/module/ai-skills`.
 
-1. `rm -rf /tmp/skillupd && mkdir /tmp/skillupd && cd /tmp/skillupd`
-2. `pnpm dlx skills add <owner/repo> --skill <name> -a claude-code --yes --copy`
-3. Preview: `rsync -rci --delete --dry-run .claude/skills/<name>/ ~/.dotfiles/module/ai-skills/skills/agents/<name>/`. No output = up to date.
-4. Apply: same without `--dry-run`.
-5. `cd ~/.dotfiles && git diff --stat module/ai-skills`. Review.
-6. No commit unless asked. Live after: `sudo nixos-rebuild switch --flake .#nixos`.
+1. `pnpm dlx skills update --project --yes`
+2. `git diff --stat .`. Review.
+3. No commit unless asked. Live after: `sudo nixos-rebuild switch --flake .#nixos`.
 
-Source of vendored skill unknown? Ask user. Known: `statechart` = `cursor/plugins`.
+Update compares upstream hash with lock hash. It overwrites local edits only when upstream changed.
