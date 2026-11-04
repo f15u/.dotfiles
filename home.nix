@@ -16,6 +16,7 @@ in {
     ./module/zsh/default.nix
     ./module/direnv/default.nix
     ./module/vscodium/default.nix
+    ./module/helix/default.nix
     ./module/librewolf/default.nix
     ./module/claude/default.nix
     ./module/opencode/default.nix
