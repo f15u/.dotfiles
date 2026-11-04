@@ -44,4 +44,12 @@
       ];
     };
   };
+
+  # Packaged unit is Type=notify-reload; systemd checks for the SIGUSR2 handler
+  # before Ghostty installs it and refuses startup. Ghostty owns BusName, so
+  # Type=dbus signals readiness without the reload handshake.
+  xdg.configFile."systemd/user/app-com.mitchellh.ghostty.service.d/type.conf".text = ''
+    [Service]
+    Type=dbus
+  '';
 }
