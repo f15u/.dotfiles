@@ -25,7 +25,6 @@ in {
     ./module/ai-skills/default.nix
     ./module/cinnamon/monitors.nix
     ./module/power/home.nix
-    ./module/kitty/default.nix
     ./module/ghostty/default.nix
     ./module/spotifast/default.nix
   ];

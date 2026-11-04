@@ -31,7 +31,7 @@
       flake = false;
     };
 
-    # Term variant: terminal-tuned metrics. Used by kitty.
+    # Term variant: terminal-tuned metrics. Used by ghostty.
     ioskeley-mono-term = {
       url = "file+https://github.com/ahatem/IoskeleyMono/releases/latest/download/IoskeleyMono-Term-NerdFont.zip";
       flake = false;

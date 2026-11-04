@@ -368,8 +368,7 @@
         "value": [
             "codium.desktop",
             "librewolf.desktop",
-            "kitty.desktop"
-        ]
+            "com.mitchellh.ghostty.desktop"        ]
     },
     "__md5__": "3df0dfb46c743f29a6405292b645807a"
 }
