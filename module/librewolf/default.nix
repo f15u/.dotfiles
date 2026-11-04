@@ -60,6 +60,7 @@
         "browser.ml.chat.enabled" = false;
         "browser.ml.linkPreview.enabled" = false;
         "browser.ml.linkPreview.longPress" = false;
+        "browser.nova.enabled" = false;
         "browser.newtabpage.activity-stream.feeds.section.topstories" = false;
         "browser.newtabpage.activity-stream.feeds.topsites" = false;
         "browser.newtabpage.activity-stream.showSponsoredTopSites" = false;
