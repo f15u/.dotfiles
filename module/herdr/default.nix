@@ -1,38 +1,14 @@
-{pkgs, ...}: let
-  toml = pkgs.formats.toml {};
+{
+  config,
+  lib,
+  ...
+}: let
+  repoDir = "${config.home.homeDirectory}/.dotfiles/module/herdr";
 in {
-  xdg.configFile."herdr/config.toml" = {
-    force = true;
-    source = toml.generate "herdr-config.toml" {
-      onboarding = false;
-
-      keys = {
-        # Ghostty's Ctrl+Enter fullscreen chord is unbound so herdr sees it.
-        zoom = ["prefix+z" "ctrl+enter"];
-        command = [
-          {
-            key = "prefix+alt+g";
-            type = "popup";
-            command = "lazygit";
-            description = "lazygit review";
-            width = "90%";
-            height = "90%";
-          }
-        ];
-      };
-
-      theme = {
-        name = "one-dark";
-        auto_switch = false;
-      };
-
-      ui = {
-        status_indicators = "symbols";
-        show_agent_labels_on_pane_borders = true;
-        sound.enabled = false;
-      };
-
-      worktrees.directory = "~/.herdr/worktrees";
-    };
-  };
+  # Single-hop symlink into the repo working tree so herdr (UI edits, atomic
+  # tmp+rename writes) lands back in git. Same approach as claude-settings.json.
+  home.activation.herdrConfigLink = lib.hm.dag.entryAfter ["linkGeneration"] ''
+    run mkdir -p "${config.xdg.configHome}/herdr"
+    run ln -sfn "${repoDir}/config.toml" "${config.xdg.configHome}/herdr/config.toml"
+  '';
 }

@@ -1,0 +1,26 @@
+onboarding = false
+
+[keys]
+zoom = ["prefix+z", "ctrl+enter"]
+
+[[keys.command]]
+command = "lazygit"
+description = "lazygit review"
+height = "90%"
+key = "prefix+alt+g"
+type = "popup"
+width = "90%"
+
+[theme]
+auto_switch = false
+name = "one-dark"
+
+[ui]
+show_agent_labels_on_pane_borders = true
+status_indicators = "symbols"
+
+[ui.sound]
+enabled = false
+
+[worktrees]
+directory = "~/.herdr/worktrees"
