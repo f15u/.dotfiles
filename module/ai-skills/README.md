@@ -21,10 +21,15 @@ Agent: do this, no ask user.
 
 Example: poteto `statechart` = `cursor/plugins`, skill `statechart`.
 
-## Update Skills
+## Update Skill
 
-1. `cd /home/f15u/.dotfiles`
-2. `pnpx skills update --project --yes`
-3. `git add .agents/skills skills-lock.json`
-4. Review changes.
-5. `sudo nixos-rebuild switch --flake .#nixos`
+Repo has no `skills-lock.json`, so `skills update` cannot run here. Re-add in tmp dir, sync over vendored copy.
+
+1. `rm -rf /tmp/skillupd && mkdir /tmp/skillupd && cd /tmp/skillupd`
+2. `pnpm dlx skills add <owner/repo> --skill <name> -a claude-code --yes --copy`
+3. Preview: `rsync -rci --delete --dry-run .claude/skills/<name>/ ~/.dotfiles/module/ai-skills/skills/agents/<name>/`. No output = up to date.
+4. Apply: same without `--dry-run`.
+5. `cd ~/.dotfiles && git diff --stat module/ai-skills`. Review.
+6. No commit unless asked. Live after: `sudo nixos-rebuild switch --flake .#nixos`.
+
+Source of vendored skill unknown? Ask user. Known: `statechart` = `cursor/plugins`.
