@@ -25,6 +25,11 @@ in {
       python3 # Needed for herdr's claude session hook
     ]);
 
+  # Stable path for the statusLine command in claude-settings.json; tracks the
+  # caveman flake input. The plugin hook leaves it alone when contents match.
+  home.file.".claude/hooks/caveman-statusline.sh".source =
+    "${inputs.caveman}/src/hooks/caveman-statusline.sh";
+
   # plannotator reads this at session start. It writes the file itself, so force
   # re-links it on switch.
   home.file.".plannotator/config.json" = {

@@ -44,6 +44,13 @@ in {
     };
     enabledPlugins."plannotator@plannotator" = true;
 
+    # caveman: store path of the pinned flake input (flake.lock), same pattern.
+    extraKnownMarketplaces.caveman.source = {
+      source = "directory";
+      path = "${inputs.caveman}";
+    };
+    enabledPlugins."caveman@caveman" = true;
+
     permissions = let
       mutating = [
         "create" "edit" "comment" "merge" "close" "reopen" "review" "delete" "ready"
