@@ -51,6 +51,12 @@ in {
     };
     enabledPlugins."caveman@caveman" = true;
 
+    extraKnownMarketplaces.foldkit.source = {
+      source = "directory";
+      path = "${inputs.foldkit}";
+    };
+    enabledPlugins."foldkit-skills@foldkit" = true;
+
     permissions = let
       mutating = [
         "create" "edit" "comment" "merge" "close" "reopen" "review" "delete" "ready"

@@ -203,6 +203,22 @@
         "type": "github"
       }
     },
+    "foldkit": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793299737,
+        "narHash": "sha256-XwZFpA/vVKe3UZEnSKbWI5bNr/dSc0c3AurVepaMqxw=",
+        "owner": "foldkit",
+        "repo": "foldkit",
+        "rev": "a471adb24d750ab9e8d8312edad53ff6f26d961b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "foldkit",
+        "repo": "foldkit",
+        "type": "github"
+      }
+    },
     "git-hooks-nix": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -475,6 +491,7 @@
       "inputs": {
         "caveman": "caveman",
         "determinate": "determinate",
+        "foldkit": "foldkit",
         "home-manager": "home-manager",
         "ioskeley-mono": "ioskeley-mono",
         "ioskeley-mono-term": "ioskeley-mono-term",

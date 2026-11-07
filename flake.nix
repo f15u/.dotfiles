@@ -16,6 +16,11 @@
 
     llm-agents.url = "github:numtide/llm-agents.nix";
 
+    foldkit = {
+      url = "github:foldkit/foldkit";
+      flake = false;
+    };
+
     caveman = {
       url = "github:JuliusBrussee/caveman";
       flake = false;

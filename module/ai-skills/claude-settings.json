@@ -26,14 +26,6 @@
   "enabledPlugins": {
     "cc-plugin-plugin-authoring@builtin": false
   },
-  "extraKnownMarketplaces": {
-    "foldkit": {
-      "source": {
-        "source": "github",
-        "repo": "foldkit/foldkit"
-      }
-    }
-  },
   "outputStyle": "Concise",
   "spinnerTipsEnabled": false,
   "alwaysThinkingEnabled": true,
