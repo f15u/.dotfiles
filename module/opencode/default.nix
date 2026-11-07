@@ -22,7 +22,7 @@ in
 
   xdg.configFile."caveman/config.json".source =
     (pkgs.formats.json { }).generate "caveman-config.json"
-      { defaultMode = "ultra"; };
+      { defaultMode = "ultracave"; };
 
   xdg.configFile."opencode/cli.json" = {
     source = config.lib.file.mkOutOfStoreSymlink "${repoDir}/cli.json";
