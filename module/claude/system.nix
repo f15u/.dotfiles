@@ -89,6 +89,18 @@ in {
           ];
         }
       ];
+      # Reroutes noisy Bash output through `caveman shrink` (recoverable).
+      PreToolUse = [
+        {
+          matcher = "Bash";
+          hooks = [
+            {
+              type = "command";
+              command = "${pkgs.caveman-cli}/bin/caveman shrink-hook";
+            }
+          ];
+        }
+      ];
     };
 
     env = {

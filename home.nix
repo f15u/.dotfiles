@@ -21,6 +21,7 @@ in {
     ./module/herdr/default.nix
     ./module/librewolf/default.nix
     ./module/claude/default.nix
+    ./module/caveman/default.nix
     ./module/opencode/default.nix
     ./module/ai-skills/default.nix
     ./module/cinnamon/monitors.nix
