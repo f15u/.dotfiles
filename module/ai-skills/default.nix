@@ -25,11 +25,6 @@ in {
       source = linkRepo "CLAUDE.md";
       force = true;
     };
-    # rtk instructions (referenced via @RTK.md in CLAUDE.md).
-    # ".claude/RTK.md" = {
-    #   source = linkRepo "RTK.md";
-    #   force = true;
-    # };
   };
 
   # settings.json is rewritten atomically by Claude Code (write tmp + rename).
