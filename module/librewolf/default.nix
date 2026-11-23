@@ -1,12 +1,14 @@
 {
   pkgs,
+  inputs,
   config,
   ...
 }:
 {
   programs.librewolf = {
     enable = true;
-    package = pkgs.librewolf-bin;
+    # weekly pin ships a librewolf-bin version removed upstream (404)
+    package = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.librewolf-bin;
 
     nativeMessagingHosts = with pkgs; [
       _1password-gui
