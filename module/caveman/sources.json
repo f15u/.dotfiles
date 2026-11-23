@@ -1,23 +1,23 @@
 {
-  "version": "4.1.0",
-  "binRelease": "bin-v4.1.0",
-  "npmHash": "sha512-5+qoA9GydY6OlQYQLhAtAt+eQC8xW7mzWeuq4XBSAacgyOJ4fyyurzLFlc9r1YTcobL4lZbDYwewSPINOXqNdg==",
+  "version": "4.2.0",
+  "binRelease": "bin-v4.2.0",
+  "npmHash": "sha512-hs0q6TvltD/p0w4pkpchmrxD+TUIh6o3s8+Ucf7FWL8zDLsBKknH7r+iowGg5vEolSdrDKbwDfbCEZzDnJaFUw==",
   "binaries": {
     "x86_64-linux": {
-      "engine": "sha256-kYE6FIyCMIlzuFToiPSZfVKRivn+sBVxsGrMlGOG8g8=",
-      "proxy": "sha256-OTtOm1j1Lt3Pd6JNMv2YqgvgEfjP93SYz371XZkBGVw="
+      "engine": "sha256-iERmg0WwlP9G7mA3qy6EU9/Je5efPpw6m1IMUJve+GA=",
+      "proxy": "sha256-FWdK99I+U6LKqZTf4CEIuM3oH5AQNbRQ9xO7fFwabZ8="
     },
     "aarch64-linux": {
-      "engine": "sha256-13/tePhAvunp2XeIrGevL1pMbgrvc6wRAbIG2jWdSbk=",
-      "proxy": "sha256-ku99TRoUgWQstATZ/X+pJ/EFvaqK8E0cy8uVzmgjD2Q="
+      "engine": "sha256-LhYXViAghj6Od+DL6oV5PZ04J9dHR1JrGgdta/oduEk=",
+      "proxy": "sha256-MSTvaHE2/ayPYisYYs3FU+YPQjy221HKLyZVCGxJHBU="
     },
     "x86_64-darwin": {
-      "engine": "sha256-6LUf7CC6rsRuk7bgBXMJ06fjuuRs6ASjGVx6eCSRaQY=",
-      "proxy": "sha256-ZuqS9LmjlilHVq3NczIyMv1E0qR8Lll7HiqYoxds4yo="
+      "engine": "sha256-qgLypURpGgxB2UpJ6dZAqB3sBBgpIJJ4i3xZ9Bt4a0k=",
+      "proxy": "sha256-zSHEzpQgJhfRBzQ68MB74Y8ybV9cEeA+kje8izcSJOs="
     },
     "aarch64-darwin": {
-      "engine": "sha256-jKYziBFomhNcoB1EMLIZEY7oZ8HCj3ZK+5b+46wOXgs=",
-      "proxy": "sha256-x+ULa4eaVT5VyS9t0sKIm2NpGbVkByZtBNTRYAqCUHY="
+      "engine": "sha256-CiXS1jrOV69gOzSCE9tsSN/Xy3lqrI4+spxz5Hv4BmA=",
+      "proxy": "sha256-11DUBqEdW9KyiXtSol8OC1ZIWgwRBvH+NKBcbna38TU="
     }
   }
 }
