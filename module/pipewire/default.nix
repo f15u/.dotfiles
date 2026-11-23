@@ -16,15 +16,12 @@
     # Enable PulseAudio compatibility layer
     pulse.enable = true;
 
-    # Enable JACK compatibility for professional audio applications
-    jack.enable = true;
-
     # Use WirePlumber as the session manager (default and recommended)
     wireplumber.enable = true;
   };
 
-  # pactl CLI for pipewire-pulse
-  environment.systemPackages = [pkgs.pulseaudio];
+  # pactl CLI for pipewire-pulse; pw-jack wrapper for JACK clients
+  environment.systemPackages = [pkgs.pulseaudio pkgs.pipewire.jack];
 
   # Ensure systemd user services for audio are properly configured
   systemd.user.services.pipewire.wantedBy = ["default.target"];
