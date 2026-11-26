@@ -39,6 +39,7 @@ The [glossary](GLOSSARY.md) defines the terms these docs use: word tiers, severi
     * [Install the complete skill directory](#install-the-complete-skill-directory)
     * [Claude Code](#claude-code)
     * [Claude Cowork — install as a plugin](#claude-cowork--install-as-a-plugin)
+    * [Google Antigravity](#google-antigravity)
     * [OpenClaw](#openclaw)
     * [Cursor](#cursor)
     * [Hermes](#hermes)
@@ -63,6 +64,7 @@ The [glossary](GLOSSARY.md) defines the terms these docs use: word tiers, severi
     * [Score a file or piped text from the command line](#score-a-file-or-piped-text-from-the-command-line)
     * [Gate prose in GitHub Actions or pre-commit](#gate-prose-in-github-actions-or-pre-commit)
     * [Use the detector over MCP](#use-the-detector-over-mcp)
+- [Pre-publish pipeline](#pre-publish-pipeline)
 - [House style is a different job](#house-style-is-a-different-job)
 - [More from me](#more-from-me)
 - [Credits](#credits)
@@ -93,7 +95,7 @@ A one-shot "make this sound human" prompt catches the obvious stuff. This skill 
 - **112-entry word replacement table across 3 tiers + 10 Tier 3 phrases** — not vibes-based. Every flagged word has a specific, plainer alternative. "Leverage" → "use." "Commence" → "start." Tier 1 matches flag unless a listed exception applies, Tier 2 words flag when they cluster, Tier 3 words flag only at high density. Tier 1 itself splits into **1A frequency markers** (`delve`, `tapestry`) and **1B clarity edits** (`in order to`, `utilize`) — same fix, but only 1A is evidence about how a passage was produced, and 1B is weighted lower so a wordiness fix cannot push a document toward an AI classification. Tier 3 *phrases* (multi-word boilerplate like "the integration of," "decentralized compute") flag on per-phrase repetition or when 3+ distinct phrases stack in one piece — the LLM-self-varies-boilerplate shape.
 - **74 pattern categories** — representative examples below, each with before/after. Includes structural detection (hashtag stuffing, bare-NP bullet lists, hedge-stacked predictions), AI-tool fingerprints (placeholders, citation markup, UTM params), rhythm/uniformity checks, conversational-register tells, and writer-side tests. The full catalog lives in [`references/patterns.md`](./references/patterns.md); this count is enforced against it in CI.
 - **Detect mode** — flag patterns without rewriting. See which flags are real problems vs. judgment calls. Useful when patterns might be intentional or you're auditing content you don't want altered.
-- **Works across platforms** — a directory-based skill runs in Claude Code, Cowork (as a plugin), OpenClaw, Cursor (as a ported rule), and other directory-aware agents. See the install paths below.
+- **Works across platforms** — a directory-based skill runs in Claude Code, Cowork (as a plugin), Google Antigravity (as a plugin), OpenClaw, Cursor (as a ported rule), and other directory-aware agents. See the install paths below.
 
 ## Installation & Usage
 
@@ -101,7 +103,7 @@ A one-shot "make this sound human" prompt catches the obvious stuff. This skill 
 
 Use the plugin install below or clone the repository into your agent's skills directory. Keep `SKILL.md` with `references/patterns.md`: the entry file loads the catalog before auditing. The bundled `scripts/`, `detector/`, and `examples/` provide optional mechanical verification.
 
-For a single-file rules field, use [`dist/avoid-ai-writing.md`](./dist/avoid-ai-writing.md) (about 138 KB). It includes every rule and profile, with manual fallbacks for commands unavailable outside the bundle. Some rules and instructions fields hold far less than that, so check the size limits under [Other agents](#other-agents) before pasting. Do not copy the slim entry file alone. Older installers that fetch only root `SKILL.md` omit its required reference; use a directory install instead.
+For a single-file rules field, use [`dist/avoid-ai-writing.md`](./dist/avoid-ai-writing.md) (roughly 150 KB; measure it with `wc -c`). It includes every rule and profile, with manual fallbacks for commands unavailable outside the bundle. Some rules and instructions fields hold far less than that, so check the size limits under [Other agents](#other-agents) before pasting. Do not copy the slim entry file alone. Older installers that fetch only root `SKILL.md` omit its required reference; use a directory install instead.
 
 ### Claude Code
 
@@ -153,6 +155,34 @@ The same plugin install works in Claude Code if you'd rather have a versioned, u
 
 > Prefer not to install a plugin? Copy `dist/avoid-ai-writing.md` into a folder connected to your Cowork session and tell the agent to follow `./avoid-ai-writing.md` — works as a one-off, no auto-trigger.
 
+### Google Antigravity
+
+With the [Antigravity CLI](https://antigravity.google/docs/plugins?tab=cli)
+installed, clone this repository and install its bundled plugin directory:
+
+```bash
+git clone https://github.com/conorbronsdon/avoid-ai-writing
+cd avoid-ai-writing
+agy plugin validate plugins/avoid-ai-writing
+agy plugin install ./plugins/avoid-ai-writing
+agy plugin list
+```
+
+The Antigravity manifest lives in
+`plugins/avoid-ai-writing/.antigravity-plugin/plugin.json`; install
+`plugins/avoid-ai-writing` rather than the repository root. Check that
+`avoid-ai-writing` is enabled in `agy plugin list`; if disabled, run
+`agy plugin enable avoid-ai-writing`. Then ask the agent to audit or rewrite
+a draft using the avoid-ai-writing skill.
+
+**Without the CLI (Antigravity app or IDE):** copy the
+`plugins/avoid-ai-writing` folder from a clone into `.agents/plugins/` at
+the root of a workspace (that project only) or into
+`~/.gemini/config/plugins/` (every workspace). See
+[manual plugin installation](https://antigravity.google/docs/plugins). In
+the IDE, the Customizations dropdown in the agent side panel shows whether
+the plugin's skill loaded.
+
 ### OpenClaw
 
 **Option 1: [Install from ClawHub](https://clawhub.ai/conorbronsdon/avoid-ai-writing)**
@@ -160,6 +190,8 @@ The same plugin install works in Claude Code if you'd rather have a versioned, u
 ```bash
 clawhub install avoid-ai-writing
 ```
+
+The `clawhub` command is the ClawHub CLI from npm (`npm install -g clawhub`, or run it once with `npx clawhub install avoid-ai-writing`). It installs into `./skills` under the current directory; pass `--workdir` or `--dir` to install somewhere else.
 
 **Option 2: Clone into skills directory**
 
@@ -177,7 +209,7 @@ curl -o .cursor/rules/avoid-ai-writing.mdc \
   https://raw.githubusercontent.com/conorbronsdon/avoid-ai-writing/main/cursor-rules/avoid-ai-writing.mdc
 ```
 
-See [`cursor-rules/README.md`](./cursor-rules/README.md) for activation globs and trigger phrases. Functionally identical to the Claude Code skill — same tier vocabulary, same context profiles, same modes.
+See [`cursor-rules/README.md`](./cursor-rules/README.md) for activation globs and trigger phrases. The port has the same rules, tier vocabulary, context profiles, and modes as the Claude Code skill, but ships without its scripts: the detector does not run, so audits are model-only, and the preservation validator, `--style` checker, and quote normalizer become manual steps.
 
 ### Hermes
 
@@ -524,12 +556,14 @@ Pre-commit users can install the repository hook:
 ```yaml
 repos:
   - repo: https://github.com/conorbronsdon/avoid-ai-writing
-    rev: main
+    rev: v3.36.0
     hooks:
       - id: avoid-ai-writing
 ```
 
-Pin `rev` to a release tag or commit SHA in shared repositories. The hook scans
+Set `rev` to a release tag or commit SHA. With a branch name such as `main`,
+pre-commit prints a warning and never updates the hook after the first install.
+Run `pre-commit autoupdate` to move the tag to the newest release. The hook scans
 staged `.md` / `.mdx` files with the same **6-findings** corpus-backed default.
 Use `args` to override the threshold, context, or source mode:
 
@@ -548,6 +582,10 @@ a rewritten file and remains a separate command:
 ```bash
 node detector/validate.js before.md after.md
 ```
+
+That path is relative to a cloned checkout. The npm package ships the same
+file, so after `npm install avoid-ai-writing-detector` run
+`node node_modules/avoid-ai-writing-detector/detector/validate.js before.md after.md`.
 
 When working from a cloned checkout instead of the published npm package:
 
@@ -591,7 +629,11 @@ map that keeps `SKILL.md` and the engine in sync.
 ### Use the detector over MCP
 
 [`avoid-ai-writing-mcp`](https://github.com/conorbronsdon/avoid-ai-writing-mcp)
-wraps the published detector as a local stdio MCP server. It exposes two
+wraps the published detector as a local stdio MCP server. It pins one exact
+detector version (see `dependencies` in the MCP repo's `package.json`), so its
+scores can differ from the current CLI. For the current
+rules, use the CLI or the GitHub Action; the MCP server picks up detector
+changes only when it publishes a new release. It exposes two
 read-only tools: `score_text` for a compact result and `audit_text` for the full
 list of findings, suggestions, statistics, and highlighted sentence regions.
 
@@ -615,6 +657,12 @@ content damage. Editorial workflows use the advisory policy:
 node detector/validate.js --residual-policy warn before.md after.md
 ```
 
+After `npm install avoid-ai-writing-detector`, the same command is:
+
+```bash
+node node_modules/avoid-ai-writing-detector/detector/validate.js --residual-policy warn before.md after.md
+```
+
 Mechanical errors still fail. Warnings and residual findings remain visible
 for review. A pass does not verify meaning; check facts and claims separately.
 See the [validator API](detector/README.md#validateoriginal-rewritten-options--result)
@@ -624,6 +672,22 @@ for result fields, availability states, and the unchanged default gate.
 documentation with this repo's detector and publishes the result, including two
 defects the scan found in our own work. `npm run self-scan` reproduces it, and
 CI fails when a document drifts past its budget.
+
+## Pre-publish pipeline
+
+This skill answers one question: does the draft sound like a model? Run [fact-check](https://github.com/conorbronsdon/fact-check?utm_source=github&utm_medium=referral&utm_campaign=repo-readme&utm_content=avoid-ai-writing) first to answer the other one: are the claims true? It pulls out the specific claims it can check (numbers, dates, names, quotes, firsts), tries to refute each against a primary source, and returns a verdict per claim. It flags and never edits, and a claim it couldn't settle is marked unverified, not passed.
+
+Run it before this skill, so the rewrite starts from claims you've already fixed. A rewrite can still change or add a claim, so check any claim that changed before you publish: the first pass covered the earlier draft, not the final text.
+
+Install both as Claude Code plugins from this repo's marketplace:
+
+```text
+/plugin marketplace add conorbronsdon/avoid-ai-writing
+/plugin install avoid-ai-writing@conorbronsdon-skills
+/plugin install fact-check@conorbronsdon-skills
+```
+
+For other agents, clone each repo into your skills directory, as in [Installation & Usage](#installation--usage).
 
 ## House style is a different job
 
@@ -696,6 +760,7 @@ Community-maintained adaptations are linked here for discovery. Their authors ow
 
 - **[avoid-ai-writing-multilingual](https://github.com/jurigis/avoid-ai-writing-multilingual)** by [Jürgen Kraus](https://github.com/jurigis) — German (`SKILL-DE.md`), French (`SKILL-FR.md`), Italian (`SKILL-IT.md`), Romanian (`SKILL-RO.md`), and Swedish (`SKILL-SV.md`) adaptations, grounded in native-language research rather than translated from English.
 - **[evitar-escrita-ia](https://github.com/mariorabeloneto/evitar-escrita-ia)** by [Mário Rabelo Neto](https://github.com/mariorabeloneto) — European Portuguese adaptation with dialect and formal-register guidance. Its vocabulary tables are editorial hypotheses, not corpus measurements.
+- **[avoid-ai-writing-ru](https://github.com/mkapyrin/avoid-ai-writing-ru)** by [mkapyrin](https://github.com/mkapyrin) — Russian (ru-RU) adaptation with lexical tiers rebuilt from Russian AI output, rules for bureaucratic style and English calques, and a dash rule that keeps grammatical dashes. Its vocabulary tables come from one maintainer's editing practice, and its held-out evaluations have not yet passed their pre-registered decision rule; see its `LIMITATIONS.md`.
 
 Built an adaptation? See the [language adaptation guidance](CONTRIBUTING.md#language-adaptations), then open an issue with the language, dialect, maintainer, evidence, limitations, and link. We can link independent versions without taking over their maintenance.
 

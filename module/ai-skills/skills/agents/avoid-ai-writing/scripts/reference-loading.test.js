@@ -30,6 +30,22 @@ try {
   assert.throws(() => prepare(commit, pack), /EEXIST/);
   assert.throws(() => prepare('main', path.join(directory, 'bad')), /full commit SHA/);
   assert.equal(verify(pack).manifest.source_commit, commit);
+  // The generator hash ignores line endings: the same pack verifies whether the
+  // generator is read with LF or CRLF line endings (core.autocrlf on Windows).
+  {
+    const generatorPath = require.resolve('./reference-loading');
+    const realRead = fs.readFileSync;
+    const lf = realRead(generatorPath, 'utf8').replace(/\r\n/g, '\n');
+    for (const [form, text] of [['LF', lf], ['CRLF', lf.replace(/\n/g, '\r\n')]]) {
+      fs.readFileSync = (file, ...rest) =>
+        path.resolve(String(file)) === generatorPath ? text : realRead(file, ...rest);
+      try {
+        assert.equal(verify(pack).manifest.source_commit, commit, `pack must verify with a ${form} generator`);
+      } finally {
+        fs.readFileSync = realRead;
+      }
+    }
+  }
 
   // Heading-shaped examples are part of their enclosing rule, not modules.
   // Include a fake profile boundary, tilde fences, indentation, and a shorter
@@ -52,6 +68,13 @@ try {
   assert(!fencedFocus.trace.assembled_module_ids.some(id => id.includes('example')));
   assert.deepEqual(partition(fencedReference).map(m => m.id),
     ['catalog-intro', 'formatting', 'other-rule', 'context-profiles', 'voice-profiles']);
+  // One to three leading spaces still start a heading; four make indented code.
+  const indented = partition('## What to remove or fix\n\n### Alpha\nKeep alpha.\n\n ### Beta\nKeep beta.\n\n' +
+    '   ### Gamma\nKeep gamma.\n\n    ### Indented code\n\n  ## Context profiles\nProfiles.\n');
+  assert.deepEqual(indented.map(m => m.id), ['catalog-intro', 'alpha', 'beta', 'gamma', 'context-profiles']);
+  assert.deepEqual(indented.map(m => m.heading).slice(1), ['Alpha', 'Beta', 'Gamma', 'Context profiles']);
+  assert.equal(indented.find(m => m.id === 'alpha').text, '### Alpha\nKeep alpha.\n\n');
+  assert(indented.find(m => m.id === 'gamma').text.includes('    ### Indented code\n'));
 
   const full = assemble(pack, { mode: 'full' });
   const focused = assemble(pack, { mode: 'focused', modules: ['copula-avoidance'] });

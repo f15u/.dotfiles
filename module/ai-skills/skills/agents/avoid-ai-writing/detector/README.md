@@ -194,6 +194,27 @@ apostrophes in contractions and possessives would pair up across ordinary
 prose. Zero-width characters, lookalike letters, and roleplay markers inside a
 quotation or blockquote do not raise the normalization flag.
 
+### HTML and extracted text
+
+The detector reads source text. HTML source is scored as text with its tags in
+place; there is no HTML-to-text pipeline, and `rendered-markdown` is a
+Markdown source mode, not one. HTML comments, ignore markers, and `<pre>`,
+`<code>`, `<script>`, and `<style>` elements are handled as described above.
+The em dash rate skips a list separator in either form: `- **Term** — gloss`
+in Markdown, or an `<li>` whose first child is a `<strong>`, `<b>`, or `<a>`
+lead term of at most five words, followed by the dash, in HTML. Minified
+HTML with several `<li>` items on one line gets the same check. A longer
+bold span is a clause, and its dash counts. Text copied out of a rendered page has
+lost that structure, so `Term — gloss` lines count as prose dashes; score the
+Markdown or HTML source instead.
+
+Sentence-length `uniformity` leaves out Markdown glossary entries, since they
+are parallel by convention. A glossary is three or more bold-lead definitions
+(`**Term:** gloss`, `- **Term** — gloss`) with distinct terms; an entry's
+wrapped lines go with it. A label repeated as a lead, such as `**Note:**` on
+every line, is prose and stays in the sample. The five-sentence gate and
+threshold are unchanged.
+
 ### Typography findings
 
 `smart-punct-signature` is a low-priority style check in `plain` mode: at
@@ -227,6 +248,16 @@ carry a different tier from the skill's matching rule. For example,
 `real-actual-inflation` is P2 here while the skill lists "Real/actual"
 adjective inflation under P1. To block on P0 and P1, gate on `critical` and
 `high`.
+
+## `PATTERN_TABLES`
+
+The pattern tables as plain data, for tools that re-emit them in another format;
+`scripts/build-vale.js` builds the Vale style in `vale/` from it. It is keyed by issue
+`type` and recursively frozen. Each regex is a `{ source, flags }` pair: rebuild it
+with `new RegExp(source, flags)`. A `gate` field names logic `analyzeText` applies on
+top of a table, such as the Tier 2 paragraph cluster, so matching a gated table alone
+does not reproduce the finding. `schemaVersion` changes when the shape does, not when
+the patterns do. `analyzeText` does not read it.
 
 ## `validate(original, rewritten, options?)` → result
 

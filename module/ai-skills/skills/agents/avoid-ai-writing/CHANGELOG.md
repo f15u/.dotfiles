@@ -6,8 +6,26 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [3.39.1] — 2026-11-24
+
+### Fixed
+
+- The Cursor rule's frontmatter description is now derived from SKILL.md at generation time instead of being hard-coded in `scripts/sync-cursor-rules.sh`, where it had drifted to a shortened copy of the canonical description. The generated rule carries the full SKILL.md description with the Cursor-specific sentences appended, and the description is registered as an SSOT fact so the parity is checked in CI (#452).
+- The slash-command example in README.md quotes the opening of the SKILL.md description, and nothing checked that quote. It is now registered as an SSOT fact (`skill-description-opening`), so editing the canonical description fails CI until the README example is updated to match (#453).
+- The em dash rate no longer counts the separator dash in an HTML list item that opens with a `<strong>`, `<b>`, or `<a>` lead term of at most five words (`<li><strong>Term</strong> — gloss</li>`). This matches the existing Markdown `- **Term** — gloss` exemption. Items that share a line, as in minified HTML, get the same check. Dashes after plain text, later in the item, or outside `<li>` still count (#351).
+- Sentence-length `uniformity` no longer measures glossary entries: three or more bold-lead definitions with distinct terms (`**Term:** gloss`, `- **Term** — gloss`), wrapped lines included. A short glossary no longer reads as flat prose rhythm. A label repeated on every line, such as `**Note:**`, stays in the sample, as does prose around the glossary. The sample gate and threshold are unchanged (#351).
+- Remove a quadratic scan from the em dash separator carve-out. Its line-anchored `^\s*` also matched U+2028 and U+2029, which are line terminators in a multiline regex, so a long run of either character was rescanned from every line start: `analyzeText()` took about 40 seconds on a 99 KB input (conorbronsdon/avoid-ai-writing-mcp#15). The leading indent now stops at line terminators. Matching is unchanged; U+2028, U+2029, and mixed runs are now in the bounded-time test.
+- The `dev-blog-boilerplate` out-of-the-box slogan and the `unnecessary-hyphenation` fix for "works out-of-the-box" now also match the phrase written with a Unicode hyphen (U+2010), non-breaking hyphen (U+2011), or en dash (U+2013) between the words; the suggestion still reads "works out of the box". An em dash, U+2015, or the U+2012 figure dash after "works out" is still read as a break, so the "works out" idiom stays clean (#140).
+- The preservation validator drops a leading UTF-8 byte-order mark before comparing, as it already normalizes CRLF. A file read with `readFileSync(path, 'utf8')` keeps the mark, so the `^---` anchor missed the frontmatter and a fence on the first line, and a rewrite of either passed. A rewrite that only adds or drops the mark is no longer reported as a frontmatter change.
+
+## [3.39.0] — 2026-11-16
+
 ### Added
 
+- A "Pre-publish pipeline" README section and a `fact-check` marketplace entry, so the companion skill installs from the `conorbronsdon-skills` marketplace alongside this one.
+- Antigravity plugin manifest at `plugins/avoid-ai-writing/.antigravity-plugin/plugin.json`, enabling native discovery and installation in Google Antigravity alongside the Claude plugin manifest. Updated release checks and CI validation to maintain manifest parity.
+- A Vale style, `vale/AvoidAIWriting/`, generated from the detector's pattern tables by `scripts/build-vale.js`. `npm test` fails when the committed style is out of date. `vale/AvoidAIWriting/manifest.json` labels every detector type `verified`, `approximation`, `unsupported`, or `unassessed`; the style README's counts come from it. `scripts/vale-cases.test.js` runs a case that fires and a case that must not for every rule through Vale 3.26.0 and the detector, and records where they differ; CI installs that Vale version. `scripts/package-vale.py` builds a deterministic `AvoidAIWriting.zip` for a release (#94).
+- The detector exports `PATTERN_TABLES`: the pattern tables as recursively frozen plain data keyed by issue type, with regexes as `{ source, flags }` strings and a `schemaVersion`. Gated types carry a `gate` note. `analyzeText()` and the existing exports are unchanged. It replaces the draft sample export in `scripts/vale-export-sample.js`, which is removed (#94).
 - `--style` configs accept `colons: "never"`, `semicolons: "never"`, and `emDash: "never"`. `scripts/check-style.js` reports each as a hard violation in prose, so a house style that bans these marks gates the exit code. Clock times, ratios, URL schemes, table delimiter rows (including blockquotes), HTML entity syntax, and code are not flagged. Character references that render as banned punctuation still fail.
 
 ### Changed
@@ -15,6 +33,7 @@ All notable changes to this project are documented here.
 - Add editorial decision cards to selected existing rules, with stable IDs, partial detector mappings, applicability conditions, and edit/keep/gap examples. Preserve subjective judgments and report unresolved claim scope. Keep the full catalog mandatory in directory and portable installations; no detector API, loading default, or category count changes (#206).
 - Reworded the large-file scope sentence in the editing contract so it no longer reads as "without asking" to static skill scanners; the meaning is unchanged. Documented known scanner false positives in `SUPPORT.md`.
 - The detector now exports `CONTEXT_MODES` and `SOURCE_MODES`, the frozen lists of modes `analyzeText()` accepts. The CLIs read them instead of keeping their own copies (#413, #414).
+- Cite or qualify frequency claims in the pattern catalog (`references/patterns.md`). Claims about how often models use a phrase now cite pinned HAP-E measurements or are qualified, and several entries no longer attribute a pattern to AI by default. Rule IDs, detection behavior, and the category count are unchanged (#249).
 
 ### Fixed
 

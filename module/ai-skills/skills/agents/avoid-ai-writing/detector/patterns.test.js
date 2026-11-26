@@ -459,6 +459,15 @@ test('adversarial Markdown scans stay within a bounded time', () => {
     ['indented block run', (n) => `- ${' '.repeat(n)}X\rY\n${ordinary}`, 10000],
     ['table delimiter tab run', (n) => `${ordinary}\n-|-${'\t'.repeat(n)}x`, 4000],
     ['thematic break tab run', (n) => `${ordinary}\n***${'\t'.repeat(n)}x`, 4000],
+    // U+2028/U+2029 are line terminators under the m flag and also match \s,
+    // so a line-anchored ^\s* rescanned the whole run from every line start.
+    ['U+2028 line separator run', (n) => `${'w '.repeat(10)}${'\u2028'.repeat(n)}`, 4000],
+    ['U+2029 paragraph separator run', (n) => `${'w '.repeat(10)}${'\u2029'.repeat(n)}`, 4000],
+    ['mixed U+2028 and space run', (n) => `${ordinary}${'\u2028 \u2029\t'.repeat(n / 4)}`, 4000],
+    // Each <li> starts its own line before the HTML separator count, so an
+    // unclosed tag or parenthetical can't be rescanned from every item.
+    ['unclosed same-line <li> run', (n) => `${ordinary} ${'<li '.repeat(n)}`, 4000],
+    ['same-line <li> parenthetical run', (n) => `${ordinary} ${'<li><b>x</b> ('.repeat(n)}`, 2000],
   ];
   for (const [name, build, base] of attacks) {
     const { small, large } = timeScaling(build, base);
@@ -496,6 +505,128 @@ test('em-dash detector skips definition-list separators (bold term / link + dash
   const r = AIDetector.analyzeText(text);
   const emDashIssues = r.issues.filter((i) => i.type === 'em-dash');
   assert.equal(emDashIssues.length, 0, 'separator-position dashes should not count toward the rate');
+});
+
+test('#351: em-dash carve-out covers HTML <li> separators with a strong, b or link lead', () => {
+  const items = [
+    ['Postgres', 'primary store for orders and invoices'],
+    ['Redis', 'cache for session tokens'],
+    ['Kafka', 'event bus between services'],
+    ['S3', 'long-term storage for exports'],
+  ];
+  const intro = '<p>The cutover took one evening and two people, and the stack did not change.</p>';
+  const strong = [intro, '<ul>', ...items.map(([t, d]) => `<li><strong>${t}</strong> — ${d}</li>`), '</ul>'].join('\n');
+  const bold = [intro, '<ol>', ...items.map(([t, d]) => `  <li class="x"><b>${t}</b> (<code>${t.toLowerCase()}</code>) — ${d}</li>`), '</ol>'].join('\n');
+  const link = [intro, '<ul>', ...items.map(([t, d]) => `<li><a href="/docs/${t}">${t}</a> — ${d}</li>`), '</ul>'].join('\n');
+  for (const [name, text] of [['strong', strong], ['b + code', bold], ['link', link]]) {
+    for (const sourceMode of ['plain', 'rendered-markdown']) {
+      const hits = AIDetector.analyzeText(text, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+      assert.equal(hits.length, 0, `${name} (${sourceMode}): HTML separator dashes should not count`);
+    }
+  }
+});
+
+test('#351: HTML em dashes outside the lead-term separator position still count', () => {
+  const intro = '<p>The cutover took one evening and two people, and the stack did not change.</p>';
+  // Dash after plain text in an <li>, a prose dash later in a separator item,
+  // and dashes in a <p> all remain prose punctuation.
+  const plainLead = [intro, '<ul>',
+    '<li>Postgres — primary store</li>', '<li>Redis — cache</li>',
+    '<li>Kafka — event bus</li>', '<li>S3 — exports</li>', '</ul>'].join('\n');
+  const laterDash = [intro, '<ul>',
+    '<li><strong>Postgres</strong> — the store — and the oldest box</li>',
+    '<li><strong>Redis</strong> — the cache — and the newest box</li>', '</ul>'].join('\n');
+  const para = '<p>We moved — slowly — to the new host. Then the disks failed — twice — in one week.</p>';
+  for (const [name, text, expected] of [['plain-text lead', plainLead, 4], ['later dash', laterDash, 2], ['paragraph', para, 4]]) {
+    const hits = AIDetector.analyzeText(text).issues.filter((i) => i.type === 'em-dash');
+    assert.equal(hits.length, 1, `${name}: prose dashes must still fire`);
+    assert.match(hits[0].text, new RegExp(`^${expected} em dashes`), name);
+  }
+});
+
+test('#351: HTML <li> separators on one line (minified HTML) are skipped too', () => {
+  const items = [
+    ['Postgres', 'primary store for orders and invoices'],
+    ['Redis', 'cache for session tokens'],
+    ['Kafka', 'event bus between services'],
+    ['S3', 'long-term storage for exports'],
+    ['Nginx', 'reverse proxy in front of the API'],
+  ];
+  const intro = '<p>The cutover took one evening and two people, and the stack did not change.</p>';
+  const strong = intro + '<ul>' + items.map(([t, d]) => `<li><strong>${t}</strong> — ${d}</li>`).join('') + '</ul>';
+  const link = intro + '<ul>' + items.map(([t, d]) => `<LI><a href="/docs/${t}">${t}</a> — ${d}</LI>`).join(' ') + '</ul>';
+  for (const [name, text] of [['strong', strong], ['uppercase link', link]]) {
+    assert.ok(!text.includes('\n'), `${name}: fixture must be a single line`);
+    for (const sourceMode of ['plain', 'rendered-markdown']) {
+      const hits = AIDetector.analyzeText(text, { sourceMode }).issues.filter((i) => i.type === 'em-dash');
+      assert.equal(hits.length, 0, `${name} (${sourceMode}): same-line HTML separator dashes should not count`);
+    }
+  }
+});
+
+test('#351: on a single HTML line, dashes outside the lead-term position still count', () => {
+  const intro = '<p>The cutover took one evening and two people, and the stack did not change.</p>';
+  const plainLead = intro + '<ul><li>Postgres — primary store</li><li>Redis — cache</li>'
+    + '<li>Kafka — event bus</li><li>S3 — exports</li></ul>';
+  const laterDash = intro + '<ul><li><strong>Postgres</strong> — the store — and the oldest box</li>'
+    + '<li><strong>Redis</strong> — the cache — and the newest box</li></ul>';
+  const clause = intro + '<ul>'
+    + '<li><strong>The committee reviewed the proposal and rejected it</strong> — the chair recorded the dissent.</li>'.repeat(4)
+    + '</ul>';
+  const proseThenList = '<p>We moved — slowly — to the new host — twice.</p><ul><li><strong>Postgres</strong> — store</li></ul>';
+  // An <li> quoted mid-sentence (inline code about markup) is not a list item.
+  const quotedMarkup = 'Write each item as `<li><strong>Term</strong> — gloss</li>` and keep it short — we did — twice.';
+  for (const [name, text, expected] of [['plain-text lead', plainLead, 4], ['later dash', laterDash, 2], ['bold clause', clause, 4], ['prose before list', proseThenList, 3], ['quoted markup', quotedMarkup, 3]]) {
+    const hits = AIDetector.analyzeText(text).issues.filter((i) => i.type === 'em-dash');
+    assert.equal(hits.length, 1, `${name}: prose dashes must still fire`);
+    assert.match(hits[0].text, new RegExp(`^${expected} em dash`), name);
+  }
+});
+
+test('#351: a bold clause in an HTML <li> is not a lead term; its dash still counts', () => {
+  const intro = '<p>The cutover took one evening and two people, and the stack did not change.</p>';
+  const text = [intro, '<ul>',
+    ...Array(4).fill('<li><strong>The committee reviewed the proposal and rejected it</strong> — the chair recorded the dissent.</li>'),
+    '</ul>'].join('\n');
+  const hits = AIDetector.analyzeText(text).issues.filter((i) => i.type === 'em-dash');
+  assert.equal(hits.length, 1);
+  assert.match(hits[0].text, /^4 em dashes/);
+});
+
+test('em-dash separator carve-out holds across U+2028/U+2029 line breaks and Unicode indents', () => {
+  // SEPARATOR_DASH_RE skips leading horizontal whitespace (any \s that is not
+  // a line terminator), so NBSP- and form-feed-indented items still count as
+  // separators after a U+2028/U+2029 break, exactly as they did with ^\s*.
+  const items = [
+    '- **Detect mode** — flag patterns without rewriting anything in the file.',
+    '\u00a0 - **Edit mode** — rewrite the file in place and report what changed.',
+    '\f1. [agentskills.io](https://agentskills.io) — the SKILL.md format this repo follows.',
+  ];
+  const emDash = (text) => AIDetector.analyzeText(text).issues
+    .filter((issue) => issue.type === 'em-dash')
+    .map((issue) => issue.text);
+  for (const sep of ['\n', '\u2028', '\u2029', '\u2028 \u2029\t\u2028']) {
+    const label = JSON.stringify(sep);
+    // Must not fire: every dash is in separator position.
+    assert.deepEqual(
+      emDash(`${items.join(sep)}${sep}The catalog lives in one file and a CI check keeps the README count honest.`),
+      [],
+      `${label}: separator dashes must not count`,
+    );
+    // Must fire: one prose dash after the separators still counts, alone.
+    assert.deepEqual(
+      emDash(`${items.join(sep)}${sep}The catalog lives in one file — a CI check keeps the README count honest.`),
+      ['1 em dashes in 49 words'],
+      `${label}: the prose dash must count`,
+    );
+    // Must fire: a bold lead with no list marker is not a separator, even
+    // when a U+2028 sits where the indent would be.
+    assert.deepEqual(
+      emDash(`${items.join(sep)}${sep}\u2028**Lead term** — a CI check keeps the README count honest.`),
+      ['1 em dashes in 45 words'],
+      `${label}: an unlisted bold-lead dash must count`,
+    );
+  }
 });
 
 test('em-dash carve-out covers numbered-list separators too', () => {
@@ -840,6 +971,10 @@ test('#107: deterministic unnecessary hyphenation subclasses fire with fixes', (
     ['The service refreshes the dashboard in real-time as new records arrive for processing.', 'in real-time', 'in real time'],
     ['The service refreshes the dashboard in real-time via the existing event stream.', 'in real-time', 'in real time'],
     ['The current release works out-of-the-box on every operating system we support.', 'works out-of-the-box', 'works out of the box'],
+    // #140: Unicode hyphens and the en dash between the words.
+    ['The current release works out\u2010of\u2010the\u2010box on every operating system we support.', 'works out\u2010of\u2010the\u2010box', 'works out of the box'],
+    ['The current release works out\u2011of\u2011the\u2011box on every operating system we support.', 'works out\u2011of\u2011the\u2011box', 'works out of the box'],
+    ['The current release works out\u2013of\u2013the\u2013box on every operating system we support.', 'works out\u2013of\u2013the\u2013box', 'works out of the box'],
     ['That shortcut creates maintenance problems over the long-term, despite its early convenience.', 'over the long-term', 'over the long term'],
     ['That shortcut creates maintenance problems over the long-term across every department.', 'over the long-term', 'over the long term'],
     ['That shortcut creates maintenance problems over the long-term through deferred upgrades.', 'over the long-term', 'over the long term'],
@@ -3498,6 +3633,63 @@ test('dev-blog-boilerplate: spaced and hyphenated out-of-the-box slogans fire', 
   }
 });
 
+test('#140: out-of-the-box slogan fires with Unicode hyphens and the en dash', () => {
+  const separators = { 'U+2010': '\u2010', 'U+2011': '\u2011', 'U+2013': '\u2013' };
+  for (const [name, sep] of Object.entries(separators)) {
+    const text = `The framework claims it just works out${sep}of${sep}the${sep}box for every developer who follows the documented installation steps today.`;
+    const r = AIDetector.analyzeText(text);
+    const hits = r.issues.filter((i) => i.type === 'dev-blog-boilerplate');
+    assert.deepEqual(hits.map((i) => [i.text, i.index]), [['it just works', 21]], `${name} must fire with an exact issue span`);
+    const hyphen = r.issues.filter((i) => i.type === 'unnecessary-hyphenation');
+    assert.deepEqual(hyphen.map((i) => [i.text, i.suggestion]), [[`works out${sep}of${sep}the${sep}box`, 'works out of the box']], `${name} hyphenation suggestion`);
+  }
+});
+
+test('#140: em dash, figure dash, the works-out idiom, and quoted mentions stay clean', () => {
+  const clean = [
+    // Em dash and U+2015 mark a break after the idiom, not a compound.
+    'The budget looked tight, but it just works out\u2014of the box office take, half goes to the crew this year.',
+    'The budget looked tight, but it just works out\u2015of the box office take, half goes to the crew this year.',
+    // U+2012 is a figure dash for digit groups, not a word hyphen.
+    'The budget looked tight, but it just works out\u2012of\u2012the\u2012box according to the spreadsheet this year.',
+    // The idiom itself, with no out-of-the-box after it. A guard that was
+    // already clean on the base pattern; the three dash cases above are the
+    // ones that fail if the separator class is widened to admit them.
+    'The numbers looked tight, but it just works out to two queries after the optimizer merges identical branches.',
+    // A quoted mention of the slogan is a citation, not the tic.
+    'The style guide bans the phrase "it just works out\u2011of\u2011the\u2011box" from every release note we publish.',
+  ];
+  for (const text of clean) {
+    const r = AIDetector.analyzeText(text);
+    const hits = r.issues.filter((i) => i.type === 'dev-blog-boilerplate' || i.type === 'unnecessary-hyphenation');
+    assert.deepEqual(hits.map((i) => [i.type, i.text]), [], `must stay clean: ${text}`);
+  }
+});
+
+test('#140: Unicode hyphens give the same result as the ASCII hyphen in every out-of-the-box shape', () => {
+  // Shapes where the hyphen joins "works" and "out" are not part of the
+  // idiom exclusion for any separator; this pins that the Unicode forms
+  // behave exactly as the ASCII form does, whatever that is.
+  const shapes = [
+    (s) => `The framework claims it just works${s}out${s}of${s}the${s}box for every developer who follows the documented steps.`,
+    (s) => `The numbers looked tight, but it just works${s}out to two queries after the optimizer merges identical branches.`,
+    (s) => `The framework claims it just works out${s}of${s}the${s}box for every developer who follows the documented steps.`,
+  ];
+  const hits = (text) => AIDetector.analyzeText(text).issues
+    .filter((i) => i.type === 'dev-blog-boilerplate' || i.type === 'unnecessary-hyphenation')
+    .map((i) => [i.type, i.text, i.suggestion]);
+  for (const shape of shapes) {
+    const ascii = hits(shape('-')).map(([type, text, suggestion]) => [type, text.replace(/-/g, '#'), suggestion]);
+    for (const sep of ['‐', '‑', '–']) {
+      const uni = hits(shape(sep)).map(([type, text, suggestion]) => [type, text.split(sep).join('#'), suggestion]);
+      assert.deepEqual(uni, ascii, `${shape(sep)}`);
+    }
+  }
+  // Mixed separators in one compound still normalize fully.
+  const mixed = hits(`The current release works out${'‐'}of${'–'}the${'‑'}box on every operating system we support.`);
+  assert.deepEqual(mixed, [['unnecessary-hyphenation', 'works out‐of–the‑box', 'works out of the box']]);
+});
+
 test('dev-blog-boilerplate: ordinary prose stays clean', () => {
   const r = AIDetector.analyzeText(
     "The configuration file documents every default value we chose and why we chose it. The batteries included with the flashlight were already dead when we opened the sealed package at camp. It just works out to two queries after the optimizer merges identical branches."
@@ -4011,6 +4203,76 @@ test('uniformity: sentence-length spread pins the 0.25 variation threshold', () 
   ].join(' ');
   assert.equal(AIDetector.analyzeText(justOver).issues.filter(i => i.type === 'uniformity').length, 0,
     'CV 0.286 must sit above the threshold');
+});
+
+test('#351: glossary definition lines leave the sentence-length uniformity sample', () => {
+  const defs = [
+    '**Embedding:** A list of numbers that stands for a piece of text in a search index.',
+    '**Token:** The unit a model reads, usually a word piece of three or four letters.',
+    '**Context window:** The number of tokens the model can see at one time during a call.',
+    '**Temperature:** A setting that controls how much randomness goes into the next token.',
+    '**Latency:** The time between sending a request and getting the first byte of the reply.',
+    '**Throughput:** The number of requests the server can finish in one second under load.',
+  ];
+  const variants = {
+    'colon inside bold': defs.join('\n'),
+    'bulleted, colon after bold': defs.map((d) => '- ' + d.replace(':**', '**:')).join('\n'),
+    'numbered, em dash': defs.map((d, i) => `${i + 1}. ` + d.replace(':**', '** —')).join('\n'),
+  };
+  for (const [name, text] of Object.entries(variants)) {
+    for (const sourceMode of ['plain', 'rendered-markdown']) {
+      const hits = AIDetector.analyzeText('## Glossary\n\n' + text, { sourceMode }).issues
+        .filter((i) => i.type === 'uniformity');
+      assert.equal(hits.length, 0, `${name} (${sourceMode}): glossary entries are not prose rhythm`);
+    }
+  }
+});
+
+test('#351: uniform prose still fires beside a glossary and without bold leads', () => {
+  const sentence = 'The worker reads every queued message before it writes the result to disk.';
+  const prose = Array(5).fill(sentence).join(' ');
+  const glossary = '**Token:** The unit a model reads, usually a word piece.\n**Latency:** The time before the first byte of the reply arrives.\n**Throughput:** Requests finished per second.';
+  const withGlossary = AIDetector.analyzeText(prose + '\n\n' + glossary).issues.filter((i) => i.type === 'uniformity');
+  assert.deepEqual(withGlossary.map((i) => i.text), ['Sentence lengths cluster around 13 words (low variation)']);
+  // The same glossary text without bold lead terms is ordinary prose and is measured.
+  const unbolded = [
+    'Embedding means a list of numbers that stands for a piece of text in a search index.',
+    'Token means the unit a model reads, usually a word piece of three or four letters.',
+    'Context window means the number of tokens the model can see at one time during a call.',
+    'Temperature means a setting that controls how much randomness goes into the next token.',
+    'Latency means the time between sending a request and getting the first byte of the reply.',
+  ].join('\n');
+  assert.equal(AIDetector.analyzeText(unbolded).issues.filter((i) => i.type === 'uniformity').length, 1,
+    'unbolded uniform lines are prose and still fire');
+  // A bold phrase mid-line is emphasis, not a definition lead.
+  const midBold = Array(5).fill('The worker reads every **queued** message before it writes the result to disk.').join('\n');
+  assert.equal(AIDetector.analyzeText(midBold).issues.filter((i) => i.type === 'uniformity').length, 1,
+    'mid-line bold is not a definition lead');
+});
+
+test('#351: a repeated bold label is not a glossary, and needs three distinct terms', () => {
+  const sentence = 'The worker reads every queued message before it writes the result to disk.';
+  const notes = Array(5).fill('**Note:** ' + sentence).join('\n');
+  assert.equal(AIDetector.analyzeText(notes).issues.filter((i) => i.type === 'uniformity').length, 1,
+    'five **Note:** lines are prose with a label and stay in the sample');
+  const twoTerms = ['**Token:** ' + sentence, '**Latency:** ' + sentence, sentence, sentence, sentence].join('\n');
+  assert.equal(AIDetector.analyzeText(twoTerms).issues.filter((i) => i.type === 'uniformity').length, 1,
+    'two bold leads are below the glossary minimum');
+});
+
+test('#351: a wrapped glossary entry leaves the sample whole', () => {
+  // Removing only the first physical line of a wrapped entry used to leave the
+  // continuation behind as an extra sentence beside uniform prose.
+  const p = 'Mara checked the logs and found nothing unusual in them today.';
+  const text = [
+    p, p, p, p,
+    '**Retry budget:** The number of attempts a worker makes before it gives up on a job and',
+    'moves it to the dead-letter queue for a person to inspect later.',
+    '**Lease:** How long a worker holds a job before another worker may take it.',
+    '**Backoff:** The wait between attempts, doubled after each failure.',
+  ].join('\n');
+  assert.equal(AIDetector.analyzeText(text).issues.filter((i) => i.type === 'uniformity').length, 0,
+    'four prose sentences remain, below the five-sentence gate');
 });
 
 test('uniformity: equal paragraph sizes fire, varied paragraph sizes stay clean', () => {

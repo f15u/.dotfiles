@@ -16,7 +16,8 @@ const read = file => fs.readFileSync(file, 'utf8');
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const LOADING = /<!-- reference-loading:start -->\n[\s\S]*?<!-- reference-loading:end -->\n\n/g;
-const generatorHash = () => hash(read(__filename));
+// LF-normalized so a CRLF checkout (core.autocrlf on Windows) verifies the same pack.
+const generatorHash = () => hash(normalize(read(__filename)));
 
 function snapshot(commit, root = ROOT) {
   assert.match(commit, /^[0-9a-f]{40}$/, 'source must be a full commit SHA');
@@ -36,7 +37,8 @@ function headingsOutsideFences(text) {
     } else if (marker && !(marker[1][0] === '`' && marker[2].includes('`'))) {
       fence = { char: marker[1][0], length: marker[1].length };
     } else {
-      const heading = line.match(/^(#{2,3}) (.+)$/);
+      // Up to three leading spaces still make an ATX heading in Markdown.
+      const heading = line.match(/^ {0,3}(#{2,3}) (.+)$/);
       if (heading) headings.push({ index: offset, level: heading[1].length, title: heading[2] });
     }
     offset += line.length + 1;
@@ -53,7 +55,7 @@ function partition(reference) {
   const starts = [0, ...headings.filter(h => h.level === 3 && h.index < end).map(h => h.index), end];
   const modules = [];
   const add = (text, kind, id) => {
-    const heading = text.split('\n', 1)[0].replace(/^#+ /, '');
+    const heading = text.split('\n', 1)[0].replace(/^ {0,3}#+ /, '');
     modules.push({ id: id || slug(heading), heading, kind, text });
   };
   for (let i = 0; i < starts.length - 1; i++) {
