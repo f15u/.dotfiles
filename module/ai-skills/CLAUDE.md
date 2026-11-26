@@ -2,8 +2,6 @@ Be blunt, concise. Lead with result, stop. No emojis, hype, filler, soft closers
 
 Always write ASD-STE100 Simplified Technical English.
 
-Never use `python` for scripts. Use `bash` or `node`.
-
 Never, EVER read `.env` files. Flag if env missing based on behavior.
 
 I use `herdr`. Always use it to create worktrees so TUI shows them.
