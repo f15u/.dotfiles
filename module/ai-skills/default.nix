@@ -9,7 +9,6 @@
   # repo (then `git add` + `switch`). One home dir maps 1:1 to one vendored dir.
   repoDir = "${config.home.homeDirectory}/.dotfiles/module/ai-skills";
   linkRepo = rel: config.lib.file.mkOutOfStoreSymlink "${repoDir}/${rel}";
-  linkSkills = sub: linkRepo "skills/${sub}";
 
   # JVM for the statechart skill's TLC runs. Not used directly; only the skill
   # needs it, but Nix provides it so the skill does not fetch Java itself.
@@ -17,8 +16,8 @@
 in {
   # Writable symlinks -> repo working tree.
   home.file = {
-    ".agents/skills".source = linkSkills "agents";
-    ".claude/skills".source = linkSkills "claude";
+    ".agents/skills".source = linkRepo ".agents/skills";
+    ".claude/skills".source = linkRepo ".claude/skills";
     ".claude/output-styles".source = linkRepo "output-styles";
     # User-global CLAUDE.md at the default path Claude Code reads.
     ".claude/CLAUDE.md" = {
@@ -36,7 +35,7 @@ in {
     run ln -sfn "${repoDir}/claude-settings.json" "${config.home.homeDirectory}/.claude/settings.json"
   '';
 
-  xdg.configFile."opencode/skills".source = linkSkills "agents";
+  xdg.configFile."opencode/skills".source = linkRepo ".agents/skills";
 
   home.packages = [
     pkgs.pnpm
