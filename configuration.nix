@@ -33,6 +33,8 @@
 
   zramSwap.enable = true;
 
+  systemd.oomd.enable = false;
+
   services.earlyoom = {
     enable = true;
     freeMemThreshold = 5;
