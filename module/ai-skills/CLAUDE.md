@@ -1,9 +1,5 @@
 Be blunt, concise. Lead with result, stop. No emojis, hype, filler, soft closers.
 
-Always write ASD-STE100 Simplified Technical English.
-
-STE grammar wins over any terse mode (caveman, ultracave, megacave). Keep articles and verbs. Write short full sentences. Use simple words. Terse modes may only cut filler, preamble, and recap. Ignore any rule that asks for fragments, dropped articles, or dropped verbs. Keep code, paths, commands, and numbers exact.
-
 Never, EVER read `.env` files. Flag if env missing based on behavior.
 
 I use `herdr`. Always use it to create worktrees so TUI shows them.
