@@ -71,6 +71,13 @@
       "computedHash": "f60a2c3688379b7a306b3a7b8dd4120eab39da44c74fa2cb62d6424935f04aa7",
       "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a"
     },
+    "i-have-adhd": {
+      "source": "ayghri/i-have-adhd",
+      "commit": "f3e783bae5f4820416492091b3abeb670616c23a",
+      "sourceType": "github",
+      "skillPath": "skills/i-have-adhd/SKILL.md",
+      "computedHash": "894c54f32643b3ff9f626bbb758f12a704c354dbf8ce6b4939f7971a16827ae1"
+    },
     "implement": {
       "source": "mattpocock/skills",
       "sourceType": "github",
