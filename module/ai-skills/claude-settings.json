@@ -21,7 +21,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "bash \"/home/f15u/.claude/hooks/caveman-statusline.sh\""
+    "command": "bash \"/home/f15u/.claude/hooks/statusline.sh\""
   },
   "enabledPlugins": {
     "cc-plugin-plugin-authoring@builtin": false

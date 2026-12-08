@@ -17,6 +17,12 @@
   home.file.".claude/hooks/caveman-statusline.sh".source =
     "${inputs.caveman}/src/hooks/caveman-statusline.sh";
 
+  home.file.".claude/hooks/statusline.sh" = {
+    source = ./statusline.sh;
+    executable = true;
+  };
+  home.file.".claude/hooks/statusline-info.js".source = ./statusline-info.js;
+
   # plannotator reads this at session start. It writes the file itself, so force
   # re-links it on switch.
   home.file.".plannotator/config.json" = {
