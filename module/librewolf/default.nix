@@ -187,9 +187,7 @@
         "network.http.altsvc.enabled" = true;
         "network.http.altsvc.oe" = true;
         "network.http.http3.enabled" = true;
-        "network.trr.custom_uri" = "https://dns.nextdns.io/cccfa6";
-        "network.trr.mode" = 3; # STRICT = 3; DEFAULT = 5
-        "network.trr.uri" = "https://dns.nextdns.io/cccfa6";
+        "network.trr.mode" = 5; # OFF: use system resolver (Blocky)
 
         "permissions.default.geo" = 2; # UNKNOWN = 0; ALLOW = 1; DENY = 2; PROMPT = 3;
         "permissions.default.canvas" = 2; # DENY = 2
