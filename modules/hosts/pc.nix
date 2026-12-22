@@ -52,6 +52,7 @@ in {
           homeModules.ai-skills
           homeModules.cinnamon
           homeModules.nix
+          homeModules.fonts
           homeModules.ghostty
           homeModules.spotifast
           homeModules.power

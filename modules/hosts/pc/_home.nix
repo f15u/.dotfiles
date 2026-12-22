@@ -1,14 +1,4 @@
-{pkgs, lib, inputs, ...}: let
-  # Unzip a Nerd Font release zip into a font package.
-  mkFont = name: src:
-    pkgs.runCommand name {} ''
-      mkdir -p $out/share/fonts/truetype
-      ${pkgs.unzip}/bin/unzip -j ${src} '*.ttf' -d $out/share/fonts/truetype
-    '';
-
-  ioskeley-mono = mkFont "ioskeley-mono-nerd-font" inputs.ioskeley-mono;
-  ioskeley-mono-term = mkFont "ioskeley-mono-term-nerd-font" inputs.ioskeley-mono-term;
-in {
+{pkgs, ...}: {
   manual.manpages.enable = false;
 
   home = {
@@ -19,10 +9,6 @@ in {
       [
         spotify
         vesktop
-
-        nerd-fonts.commit-mono
-        ioskeley-mono
-        ioskeley-mono-term
       ];
 
     stateVersion = "25.05";
