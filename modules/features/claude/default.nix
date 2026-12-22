@@ -130,7 +130,7 @@
             hooks = [
               {
                 type = "command";
-                command = "${pkgs.caveman-cli}/bin/caveman shrink-hook";
+                command = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.caveman-cli}/bin/caveman shrink-hook";
               }
             ];
           }

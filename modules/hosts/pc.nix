@@ -20,15 +20,6 @@ in {
         nixpkgs.hostPlatform = "x86_64-linux";
         nixpkgs.overlays = [
           inputs.nix-vscode-extensions.overlays.default
-          (final: _: {
-            caveman-cli = let
-              pinned = (final.lib.importJSON ../features/caveman/sources.json).version;
-              tracked = (final.lib.importJSON "${inputs.caveman}/packages/cli/package.json").version;
-            in
-              final.lib.warnIf (pinned != tracked)
-              "caveman-cli pinned at ${pinned} but flake input is ${tracked}: run modules/features/caveman/update.sh"
-              (final.callPackage ../features/caveman/_package.nix {});
-          })
         ];
       }
       inputs.home-manager.nixosModules.home-manager
