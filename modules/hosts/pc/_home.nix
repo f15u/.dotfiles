@@ -17,11 +17,8 @@ in {
 
     packages = with pkgs;
       [
-        slack
         spotify
-        discord
-
-        gnumake
+        vesktop
 
         nerd-fonts.commit-mono
         ioskeley-mono
