@@ -9,12 +9,6 @@
 {
   imports = [
     ./_hardware-configuration.nix
-    ../../../module/1password/default.nix
-    ../../../module/pipewire/default.nix
-    ../../../module/blocky/default.nix
-    ../../../module/tailscale/default.nix
-    ../../../module/power/default.nix
-    ../../../module/vnc/default.nix
     ../../../module/cinnamon/default.nix
     ../../../module/claude/system.nix
   ];

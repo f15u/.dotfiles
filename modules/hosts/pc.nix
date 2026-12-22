@@ -1,9 +1,18 @@
-{inputs, ...}: {
+{inputs, ...}: let
+  nixosModules = inputs.self.modules.nixos;
+  homeModules = inputs.self.modules.homeManager;
+in {
   flake.nixosConfigurations.nixos = inputs.nixpkgs.lib.nixosSystem {
     specialArgs = {inherit inputs;};
 
     modules = [
       ./pc/_configuration.nix
+      nixosModules."1password"
+      nixosModules.pipewire
+      nixosModules.blocky
+      nixosModules.tailscale
+      nixosModules.power
+      nixosModules.vnc
       inputs.determinate.nixosModules.default
       inputs.nur.modules.nixos.default
       {
@@ -29,7 +38,10 @@
         home-manager.backupFileExtension = "bkp";
         home-manager.extraSpecialArgs = {inherit inputs;};
 
-        home-manager.users.f15u = import ./pc/_home.nix;
+        home-manager.users.f15u.imports = [
+          ./pc/_home.nix
+          homeModules.power
+        ];
       }
     ];
   };
