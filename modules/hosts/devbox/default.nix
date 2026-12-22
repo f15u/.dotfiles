@@ -88,11 +88,6 @@ in {
 
         networking.firewall.interfaces.tailscale0.allowedTCPPorts = [22];
 
-        virtualisation.docker.rootless = {
-          enable = true;
-          setSocketVariable = true;
-        };
-
         services.onepassword-secrets = {
           enable = true;
           secrets = {
@@ -137,7 +132,14 @@ in {
         home-manager.extraSpecialArgs = {inherit inputs;};
 
         home-manager.users.f15u.imports = [
-          {
+          ({pkgs, ...}: let
+            askpass = pkgs.writeShellScript "github-askpass" ''
+              case "$1" in
+                Username*) echo x-access-token ;;
+                *) cat ${secretsDir}/github-token ;;
+              esac
+            '';
+          in {
             home.username = "f15u";
             home.homeDirectory = "/home/f15u";
             home.stateVersion = "26.11";
@@ -146,7 +148,22 @@ in {
               export CLAUDE_CODE_OAUTH_TOKEN="$(<${secretsDir}/claude-token)"
               export GH_TOKEN="$(<${secretsDir}/github-token)"
             '';
-          }
+
+            systemd.user.services.dotfiles-clone = {
+              Unit = {
+                Description = "Clone dotfiles for ai-skills and claude settings";
+                ConditionPathExists = "!%h/.dotfiles";
+              };
+              Service = {
+                Type = "oneshot";
+                Restart = "on-failure";
+                RestartSec = 30;
+                Environment = "GIT_ASKPASS=${askpass}";
+                ExecStart = "${pkgs.git}/bin/git clone https://github.com/f15u/.dotfiles.git %h/.dotfiles";
+              };
+              Install.WantedBy = ["default.target"];
+            };
+          })
           homeModules.git
           homeModules.zsh
           homeModules.direnv
@@ -155,6 +172,7 @@ in {
           homeModules.herdr-server
           homeModules.claude
           homeModules.caveman
+          homeModules.ai-skills
           homeModules.nix
         ];
       }

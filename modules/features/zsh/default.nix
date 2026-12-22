@@ -35,8 +35,6 @@
         theme = "refined";
         plugins = [
           "git"
-          "docker"
-          "docker-compose"
         ];
       };
     };
