@@ -9,7 +9,6 @@
 {
   imports = [
     ./_hardware-configuration.nix
-    ../../../module/cinnamon/default.nix
   ];
 
   # Bootloader.

@@ -11,10 +11,6 @@
 in {
   manual.manpages.enable = false;
 
-  imports = [
-    ../../../module/cinnamon/monitors.nix
-  ];
-
   home = {
     username = "f15u";
     homeDirectory = "/home/f15u";

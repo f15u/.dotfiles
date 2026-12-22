@@ -14,6 +14,7 @@ in {
       nixosModules.power
       nixosModules.vnc
       nixosModules.claude
+      nixosModules.cinnamon
       inputs.determinate.nixosModules.default
       inputs.nur.modules.nixos.default
       {
@@ -43,6 +44,7 @@ in {
           homeModules.claude
           homeModules.caveman
           homeModules.ai-skills
+          homeModules.cinnamon
           homeModules.ghostty
           homeModules.spotifast
           homeModules.power
