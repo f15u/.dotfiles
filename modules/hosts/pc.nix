@@ -13,6 +13,7 @@ in {
       nixosModules.tailscale
       nixosModules.power
       nixosModules.vnc
+      nixosModules.claude
       inputs.determinate.nixosModules.default
       inputs.nur.modules.nixos.default
       {
@@ -21,12 +22,12 @@ in {
           inputs.nix-vscode-extensions.overlays.default
           (final: _: {
             caveman-cli = let
-              pinned = (final.lib.importJSON ../../module/caveman/sources.json).version;
+              pinned = (final.lib.importJSON ../features/caveman/sources.json).version;
               tracked = (final.lib.importJSON "${inputs.caveman}/packages/cli/package.json").version;
             in
               final.lib.warnIf (pinned != tracked)
-              "caveman-cli pinned at ${pinned} but flake input is ${tracked}: run module/caveman/update.sh"
-              (final.callPackage ../../module/caveman/package.nix {});
+              "caveman-cli pinned at ${pinned} but flake input is ${tracked}: run modules/features/caveman/update.sh"
+              (final.callPackage ../features/caveman/_package.nix {});
           })
         ];
       }
@@ -40,6 +41,17 @@ in {
 
         home-manager.users.f15u.imports = [
           ./pc/_home.nix
+          homeModules.git
+          homeModules.zsh
+          homeModules.direnv
+          homeModules.vscodium
+          homeModules.helix
+          homeModules.lazygit
+          homeModules.librewolf
+          homeModules.claude
+          homeModules.caveman
+          homeModules.ghostty
+          homeModules.spotifast
           homeModules.power
         ];
       }

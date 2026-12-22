@@ -12,21 +12,10 @@ in {
   manual.manpages.enable = false;
 
   imports = [
-    ../../../module/git/default.nix
-    ../../../module/zsh/default.nix
-    ../../../module/direnv/default.nix
-    ../../../module/vscodium/default.nix
-    ../../../module/helix/default.nix
-    ../../../module/lazygit/default.nix
     ../../../module/herdr/default.nix
-    ../../../module/librewolf/default.nix
-    ../../../module/claude/default.nix
-    ../../../module/caveman/default.nix
     ../../../module/opencode/default.nix
     ../../../module/ai-skills/default.nix
     ../../../module/cinnamon/monitors.nix
-    ../../../module/ghostty/default.nix
-    ../../../module/spotifast/default.nix
   ];
 
   home = {

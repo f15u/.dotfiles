@@ -10,7 +10,6 @@
   imports = [
     ./_hardware-configuration.nix
     ../../../module/cinnamon/default.nix
-    ../../../module/claude/system.nix
   ];
 
   # Bootloader.
