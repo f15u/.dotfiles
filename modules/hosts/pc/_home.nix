@@ -13,7 +13,6 @@ in {
 
   imports = [
     ../../../module/herdr/default.nix
-    ../../../module/opencode/default.nix
     ../../../module/ai-skills/default.nix
     ../../../module/cinnamon/monitors.nix
   ];

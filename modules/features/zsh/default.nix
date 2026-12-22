@@ -13,7 +13,7 @@
 
         # herdr types resume commands into the shell; keep them out of history
         zshaddhistory() {
-          [[ $HERDR_ENV == 1 && $1 == (claude|opencode)\ (--resume|--session)\ * ]] && return 1
+          [[ $HERDR_ENV == 1 && $1 == claude\ (--resume|--session)\ * ]] && return 1
           return 0
         }
       '';

@@ -82,9 +82,13 @@
       (pkgs.callPackage package {});
   };
 
-  flake.modules.homeManager.caveman = moduleWithSystem ({config, ...}: {...}: {
+  flake.modules.homeManager.caveman = moduleWithSystem ({config, ...}: {pkgs, ...}: {
     # Companion binaries (caveman-engine, caveman-proxy) ship in the same package
     # so PATH lookups from the shrink hook resolve them.
     home.packages = [config.packages.caveman-cli];
+
+    xdg.configFile."caveman/config.json".source =
+      (pkgs.formats.json {}).generate "caveman-config.json"
+      {defaultMode = "ultracave";};
   });
 }

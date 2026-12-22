@@ -35,8 +35,6 @@ in {
     run ln -sfn "${repoDir}/claude-settings.json" "${config.home.homeDirectory}/.claude/settings.json"
   '';
 
-  xdg.configFile."opencode/skills".source = linkRepo ".agents/skills";
-
   home.packages = [
     pkgs.pnpm
     # JVM and TLC are only here for the statechart skill; not used directly.
