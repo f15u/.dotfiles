@@ -6,7 +6,7 @@ in {
     specialArgs = {inherit inputs;};
 
     modules = [
-      ./pc/_configuration.nix
+      ./_configuration.nix
       nixosModules."1password"
       nixosModules.pipewire
       nixosModules.blocky
@@ -38,7 +38,7 @@ in {
         home-manager.extraSpecialArgs = {inherit inputs;};
 
         home-manager.users.f15u.imports = [
-          ./pc/_home.nix
+          ./_home.nix
           homeModules.git
           homeModules.zsh
           homeModules.direnv
