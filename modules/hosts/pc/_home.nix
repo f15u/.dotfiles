@@ -12,8 +12,6 @@ in {
   manual.manpages.enable = false;
 
   imports = [
-    ../../../module/herdr/default.nix
-    ../../../module/ai-skills/default.nix
     ../../../module/cinnamon/monitors.nix
   ];
 

@@ -38,9 +38,11 @@ in {
           homeModules.vscodium
           homeModules.helix
           homeModules.lazygit
+          homeModules.herdr
           homeModules.librewolf
           homeModules.claude
           homeModules.caveman
+          homeModules.ai-skills
           homeModules.ghostty
           homeModules.spotifast
           homeModules.power
