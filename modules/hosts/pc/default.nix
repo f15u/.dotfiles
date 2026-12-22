@@ -11,6 +11,7 @@ in {
       nixosModules.pipewire
       nixosModules.blocky
       nixosModules.tailscale
+      nixosModules.ssh-server
       nixosModules.power
       nixosModules.vnc
       nixosModules.claude
@@ -25,6 +26,14 @@ in {
       inputs.nur.modules.nixos.default
       {
         nixpkgs.hostPlatform = "x86_64-linux";
+
+        services.tailscale.extraSetFlags = [
+          "--ssh"
+          "--accept-dns=false"
+        ];
+
+        networking.firewall.trustedInterfaces = ["tailscale0"];
+
         nixpkgs.overlays = [
           inputs.nix-vscode-extensions.overlays.default
         ];
