@@ -8,7 +8,23 @@
       pkgs.celluloid
     ];
 
+    services.xserver.enable = true;
+    services.xserver.displayManager.lightdm.enable = true;
+    services.xserver.desktopManager.cinnamon.enable = true;
+
     services.gnome.gnome-online-accounts.enable = true;
+
+    # Enable xdg desktop portal for screensharing
+    xdg.portal = {
+      enable = true;
+      xdgOpenUsePortal = true;
+
+      extraPortals = with pkgs; [
+        xdg-desktop-portal-gtk
+      ];
+    };
+
+    environment.systemPackages = [pkgs.xclip];
 
     # ── Multi-monitor taskbar: per-monitor windows ──────────────────────
     #

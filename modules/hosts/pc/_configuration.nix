@@ -32,12 +32,6 @@
 
   users.users.f15u.extraGroups = ["networkmanager"];
 
-  services.xserver.enable = true;
-  services.xserver.displayManager.lightdm.enable = true;
-  services.xserver.desktopManager.cinnamon.enable = true;
-
-  services.gnome.gnome-online-accounts.enable = true;
-
   # Configure keymap in X11
   services.xserver.xkb = {
     layout = "it";
@@ -49,41 +43,6 @@
 
   # Enable CUPS to print documents.
   services.printing.enable = false;
-
-  # Enable xdg desktop portal for screensharing
-  xdg.portal = {
-    enable = true;
-    xdgOpenUsePortal = true;
-
-    extraPortals = with pkgs; [
-      xdg-desktop-portal-gtk
-    ];
-  };
-
-  # Define a user account. Don't forget to set a password with ‘passwd’.
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
-  };
-
-  # Enable NVIDIA drivers
-  services.xserver.videoDrivers = [ "nvidia" ];
-  hardware.nvidia = {
-    modesetting.enable = true;
-    powerManagement.enable = false;
-    powerManagement.finegrained = false;
-    open = true; # Use open kernel modules (Turing+ supported)
-    nvidiaPersistenced = true;
-    package = config.boot.kernelPackages.nvidiaPackages.stable;
-  };
-
-  # List packages installed in system profile. To search, run:
-  # $ nix search wget
-  environment.systemPackages = with pkgs; [
-    git
-
-    xclip
-  ];
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
