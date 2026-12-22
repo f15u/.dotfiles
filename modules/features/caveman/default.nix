@@ -1,4 +1,4 @@
-{inputs, ...}: {
+{inputs, moduleWithSystem, ...}: {
   perSystem = {system, ...}: let
     pkgs = inputs.nixpkgs.legacyPackages.${system};
     inherit (pkgs) lib;
@@ -82,9 +82,9 @@
       (pkgs.callPackage package {});
   };
 
-  flake.modules.homeManager.caveman = {pkgs, ...}: {
+  flake.modules.homeManager.caveman = moduleWithSystem ({config, ...}: {...}: {
     # Companion binaries (caveman-engine, caveman-proxy) ship in the same package
     # so PATH lookups from the shrink hook resolve them.
-    home.packages = [inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.caveman-cli];
-  };
+    home.packages = [config.packages.caveman-cli];
+  });
 }

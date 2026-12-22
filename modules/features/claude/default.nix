@@ -1,4 +1,4 @@
-{
+{moduleWithSystem, ...}: {
   flake.modules.homeManager.claude = {
     pkgs,
     inputs,
@@ -35,7 +35,7 @@
   # /etc is the only place Claude reads managed settings but never writes them.
   # A read-only ~/.claude/settings.json hits data-loss bug claude-code#88307, and
   # home-manager cannot own /etc, so this is NixOS, not the HM module above.
-  flake.modules.nixos.claude = {
+  flake.modules.nixos.claude = moduleWithSystem ({config, ...}: {
     inputs,
     pkgs,
     ...
@@ -130,7 +130,7 @@
             hooks = [
               {
                 type = "command";
-                command = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.caveman-cli}/bin/caveman shrink-hook";
+                command = "${config.packages.caveman-cli}/bin/caveman shrink-hook";
               }
             ];
           }
@@ -152,5 +152,5 @@
         CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES = "1";
       };
     };
-  };
+  });
 }
