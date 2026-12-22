@@ -5,7 +5,7 @@
     #   gpg --export --armor 163CB59F72D44DD0 > secrets/federico-public.asc
     #
     # The public key is safe to commit.  NEVER export the private key.
-    publicKey = ../../secrets/federico-public.asc;
+    publicKey = ../../../secrets/federico-public.asc;
   in {
     programs.gh.enable = true;
 
