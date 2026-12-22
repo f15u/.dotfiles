@@ -1,0 +1,163 @@
+{inputs, ...}: let
+  nixosModules = inputs.self.modules.nixos;
+  homeModules = inputs.self.modules.homeManager;
+  secretsDir = "/var/lib/opnix/secrets";
+in {
+  flake.nixosConfigurations.devbox = inputs.nixpkgs.lib.nixosSystem {
+    specialArgs = {inherit inputs;};
+
+    modules = [
+      inputs.disko.nixosModules.disko
+      inputs.opnix.nixosModules.default
+      inputs.determinate.nixosModules.default
+      nixosModules.nix
+      nixosModules.tuning
+      nixosModules.locale
+      nixosModules.nix-ld
+      nixosModules.user
+      nixosModules.tailscale
+      nixosModules.ssh-server
+      nixosModules.claude
+      nixosModules.herdr-server
+      ({
+        config,
+        lib,
+        modulesPath,
+        ...
+      }: {
+        imports = [(modulesPath + "/profiles/qemu-guest.nix")];
+
+        nixpkgs.hostPlatform = "x86_64-linux";
+        system.stateVersion = "26.11";
+
+        networking.hostName = "devbox";
+
+        # Hybrid BIOS and EFI layout (disko's cloud-VM example). Check the disk
+        # name with `lsblk` on the rented machine before installing.
+        disko.devices.disk.main = {
+          type = "disk";
+          device = "/dev/vda";
+          content = {
+            type = "gpt";
+            partitions = {
+              boot = {
+                size = "1M";
+                type = "EF02";
+              };
+              ESP = {
+                size = "512M";
+                type = "EF00";
+                content = {
+                  type = "filesystem";
+                  format = "vfat";
+                  mountpoint = "/boot";
+                  mountOptions = ["umask=0077"];
+                };
+              };
+              root = {
+                size = "100%";
+                content = {
+                  type = "filesystem";
+                  format = "ext4";
+                  mountpoint = "/";
+                  mountOptions = ["noatime"];
+                };
+              };
+            };
+          };
+        };
+
+        boot.loader.grub = {
+          efiSupport = true;
+          efiInstallAsRemovable = true;
+        };
+
+        users.users.root.openssh.authorizedKeys.keyFiles = [./authorized_keys];
+        users.users.f15u.openssh.authorizedKeys.keyFiles = [./authorized_keys];
+
+        assertions = [
+          {
+            assertion = builtins.readFile ./authorized_keys != "";
+            message = "modules/hosts/devbox/authorized_keys is empty: add your SSH public key, or the machine is unreachable after install.";
+          }
+        ];
+
+        # Deploys run as root over the tailnet, so the agents running as f15u
+        # never get a path to root.
+        services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
+
+        networking.firewall.interfaces.tailscale0.allowedTCPPorts = [22];
+
+        virtualisation.docker.rootless = {
+          enable = true;
+          setSocketVariable = true;
+        };
+
+        services.onepassword-secrets = {
+          enable = true;
+          secrets = {
+            tailscaleAuthKey = {
+              reference = "op://devbox/tailscale/auth-key";
+              path = "${secretsDir}/tailscale-auth-key";
+            };
+            claudeToken = {
+              reference = "op://devbox/claude/token";
+              path = "${secretsDir}/claude-token";
+              owner = "f15u";
+              mode = "0400";
+            };
+            githubToken = {
+              reference = "op://devbox/github/token";
+              path = "${secretsDir}/github-token";
+              owner = "f15u";
+              mode = "0400";
+            };
+          };
+        };
+
+        services.tailscale = {
+          authKeyFile = "${secretsDir}/tailscale-auth-key";
+          authKeyParameters = {
+            ephemeral = false;
+            preauthorized = true;
+          };
+          extraUpFlags = ["--advertise-tags=tag:server"];
+        };
+
+        systemd.services.tailscaled-autoconnect = {
+          after = ["opnix-secrets.service"];
+          wants = ["opnix-secrets.service"];
+        };
+      })
+      inputs.home-manager.nixosModules.home-manager
+      {
+        home-manager.useGlobalPkgs = true;
+        home-manager.useUserPackages = true;
+        home-manager.backupFileExtension = "bkp";
+        home-manager.extraSpecialArgs = {inherit inputs;};
+
+        home-manager.users.f15u.imports = [
+          {
+            home.username = "f15u";
+            home.homeDirectory = "/home/f15u";
+            home.stateVersion = "26.11";
+
+            programs.zsh.initContent = ''
+              export CLAUDE_CODE_OAUTH_TOKEN="$(<${secretsDir}/claude-token)"
+              export GH_TOKEN="$(<${secretsDir}/github-token)"
+            '';
+          }
+          homeModules.git
+          homeModules.zsh
+          homeModules.direnv
+          homeModules.helix
+          homeModules.lazygit
+          homeModules.herdr-server
+          homeModules.claude
+          homeModules.caveman
+          homeModules.nix
+        ];
+      }
+    ];
+  };
+}
