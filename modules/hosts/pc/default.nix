@@ -2,7 +2,7 @@
   nixosModules = inputs.self.modules.nixos;
   homeModules = inputs.self.modules.homeManager;
 in {
-  flake.nixosConfigurations.nixos = inputs.nixpkgs.lib.nixosSystem {
+  flake.nixosConfigurations.pc = inputs.nixpkgs.lib.nixosSystem {
     specialArgs = {inherit inputs;};
 
     modules = [
