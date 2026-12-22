@@ -35,6 +35,17 @@
     environment.systemPackages = [pkgs.nixd];
   };
 
+  flake.modules.darwin.nix = {pkgs, ...}: {
+    determinateNix.customSettings.trusted-users = [
+      "root"
+      "f15u"
+    ];
+
+    nixpkgs.config.allowUnfree = true;
+
+    environment.systemPackages = [pkgs.nixd];
+  };
+
   flake.modules.homeManager.nix = {pkgs, ...}: {
     home.packages = with pkgs; [
       nil

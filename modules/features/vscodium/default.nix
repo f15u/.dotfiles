@@ -1,6 +1,11 @@
 {
-  flake.modules.homeManager.vscodium = { pkgs, ... }:
+  flake.modules.homeManager.vscodium = { pkgs, lib, ... }:
   let
+    isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+    productJson =
+      if isDarwin
+      then "Applications/VSCodium.app/Contents/Resources/app/product.json"
+      else "lib/vscode/resources/app/product.json";
     # Eclipse list wrongly flags the genuine TypeScriptTeam.native-preview (EclipseFdn/publish-extensions#1133).
     # Serve a pinned copy without that ID; every other entry stays enforced.
     controlPort = "18741";
@@ -13,10 +18,26 @@
     '';
   in
   {
-    systemd.user.services.vscodium-extension-control = {
+    systemd.user.services.vscodium-extension-control = lib.mkIf (!isDarwin) {
       Unit.Description = "Filtered VSCodium extension control list";
       Service.ExecStart = "${pkgs.busybox}/bin/busybox httpd -f -p 127.0.0.1:${controlPort} -h ${controlList}";
       Install.WantedBy = [ "default.target" ];
+    };
+
+    launchd.agents.vscodium-extension-control = lib.mkIf isDarwin {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "${pkgs.miniserve}/bin/miniserve"
+          "--interfaces"
+          "127.0.0.1"
+          "--port"
+          controlPort
+          "${controlList}"
+        ];
+        RunAtLoad = true;
+        KeepAlive = true;
+      };
     };
 
     programs.vscodium = {
@@ -26,7 +47,7 @@
       package = pkgs.vscodium.overrideAttrs (old: {
         nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.jq ];
         postInstall = (old.postInstall or "") + ''
-          p=$out/lib/vscode/resources/app/product.json
+          p=$out/${productJson}
           jq '.extensionsGallery.controlUrl = "http://127.0.0.1:${controlPort}/extensions.json"' "$p" > "$p.tmp" && mv "$p.tmp" "$p"
         '';
       });

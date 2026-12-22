@@ -1,7 +1,15 @@
 {
-  flake.modules.homeManager.ghostty = {...}: {
+  flake.modules.homeManager.ghostty = {
+    pkgs,
+    lib,
+    ...
+  }: {
     programs.ghostty = {
       enable = true;
+      package =
+        if pkgs.stdenv.hostPlatform.isDarwin
+        then pkgs.ghostty-bin
+        else pkgs.ghostty;
 
       settings = {
         font-family = "IoskeleyMonoTerm Nerd Font Mono";
@@ -49,9 +57,11 @@
     # Packaged unit is Type=notify-reload; systemd checks for the SIGUSR2 handler
     # before Ghostty installs it and refuses startup. Ghostty owns BusName, so
     # Type=dbus signals readiness without the reload handshake.
-    xdg.configFile."systemd/user/app-com.mitchellh.ghostty.service.d/type.conf".text = ''
-      [Service]
-      Type=dbus
-    '';
+    xdg.configFile."systemd/user/app-com.mitchellh.ghostty.service.d/type.conf" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+      text = ''
+        [Service]
+        Type=dbus
+      '';
+    };
   };
 }

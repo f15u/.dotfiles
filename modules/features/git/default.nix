@@ -57,7 +57,10 @@
 
     services.gpg-agent = {
       enable = true;
-      pinentry.package = pkgs.pinentry-qt;
+      pinentry.package =
+        if pkgs.stdenv.hostPlatform.isDarwin
+        then pkgs.pinentry_mac
+        else pkgs.pinentry-qt;
 
       # Cache passphrases for 10 minutes (first), 2 hours (max).
       defaultCacheTtl = 600;

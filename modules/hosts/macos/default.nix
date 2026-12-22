@@ -1,0 +1,55 @@
+{inputs, ...}: let
+  darwinModules = inputs.self.modules.darwin;
+  homeModules = inputs.self.modules.homeManager;
+in {
+  flake.darwinConfigurations.macos = inputs.nix-darwin.lib.darwinSystem {
+    specialArgs = {inherit inputs;};
+
+    modules = [
+      inputs.determinate.darwinModules.default
+      darwinModules.nix
+      darwinModules.tailscale
+      darwinModules."1password"
+      {
+        nixpkgs.hostPlatform = "aarch64-darwin";
+        nixpkgs.overlays = [
+          inputs.nix-vscode-extensions.overlays.default
+        ];
+
+        networking.hostName = "macos";
+        networking.localHostName = "macos";
+
+        system.stateVersion = 6;
+        system.primaryUser = "f15u";
+
+        users.users.f15u = {
+          name = "f15u";
+          home = "/Users/f15u";
+        };
+
+        programs.zsh.enable = true;
+      }
+      inputs.home-manager.darwinModules.home-manager
+      {
+        home-manager.useGlobalPkgs = true;
+        home-manager.useUserPackages = true;
+        home-manager.backupFileExtension = "bkp";
+        home-manager.extraSpecialArgs = {inherit inputs;};
+
+        home-manager.users.f15u.imports = [
+          {
+            home.username = "f15u";
+            home.homeDirectory = "/Users/f15u";
+            home.stateVersion = "25.05";
+          }
+          homeModules.git
+          homeModules.ghostty
+          homeModules.herdr
+          homeModules.ssh-client
+          homeModules.vscodium
+          homeModules.nix
+        ];
+      }
+    ];
+  };
+}
