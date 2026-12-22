@@ -13,6 +13,7 @@
         devbox = {
           HostName = "devbox";
           User = "f15u";
+          ProxyCommand = "tailscale nc %h %p";
         };
       };
     };

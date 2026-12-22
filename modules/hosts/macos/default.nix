@@ -47,6 +47,7 @@ in {
           homeModules.herdr
           homeModules.ssh-client
           homeModules.vscodium
+          homeModules.mutagen
           homeModules.nix
         ];
       }

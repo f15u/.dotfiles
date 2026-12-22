@@ -56,6 +56,7 @@ in {
           homeModules.lazygit
           homeModules.herdr
           homeModules.librewolf
+          homeModules.mutagen
           homeModules.claude
           homeModules.caveman
           homeModules.ai-skills
