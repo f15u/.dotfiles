@@ -23,10 +23,6 @@ in {
 
         gnumake
 
-        nil
-        alejandra
-        nixfmt
-
         nerd-fonts.commit-mono
         ioskeley-mono
         ioskeley-mono-term

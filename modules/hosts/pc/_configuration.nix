@@ -16,57 +16,9 @@
   boot.loader.systemd-boot.configurationLimit = 5;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  boot.kernel.sysctl = {
-    "vm.swappiness" = 180;
-    "vm.page-cluster" = 0;
-    "net.core.default_qdisc" = "fq";
-    "net.ipv4.tcp_congestion_control" = "bbr";
-  };
-
-  zramSwap.enable = true;
-
-  systemd.oomd.enable = false;
-
-  services.earlyoom = {
-    enable = true;
-    freeMemThreshold = 5;
-  };
-
-  services.journald.settings.Journal.SystemMaxUse = "500M";
-
   fileSystems."/".options = [ "noatime" ];
 
   systemd.services.NetworkManager-wait-online.enable = false;
-
-  nix = {
-    gc = {
-      automatic = true;
-      dates = "weekly";
-      options = "--delete-older-than 7d";
-    };
-
-    optimise = {
-      automatic = true;
-      dates = "weekly";
-    };
-
-    settings = {
-      auto-optimise-store = false;
-      min-free = 5368709120; # 5GiB
-      max-free = 21474836480; # 20GiB
-
-      experimental-features = [
-        "nix-command"
-        "flakes"
-      ];
-
-      download-buffer-size = 536870912; # 512MB
-      trusted-users = [
-        "root"
-        "f15u"
-      ];
-    };
-  };
 
   networking.hostName = "nixos"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -78,23 +30,7 @@
   # Enable networking
   networking.networkmanager.enable = true;
 
-  # Set your time zone.
-  time.timeZone = "Europe/Rome";
-
-  # Select internationalisation properties.
-  i18n.defaultLocale = "en_US.UTF-8";
-
-  i18n.extraLocaleSettings = {
-    LC_ADDRESS = "it_IT.UTF-8";
-    LC_IDENTIFICATION = "it_IT.UTF-8";
-    LC_MEASUREMENT = "it_IT.UTF-8";
-    LC_MONETARY = "it_IT.UTF-8";
-    LC_NAME = "it_IT.UTF-8";
-    LC_NUMERIC = "it_IT.UTF-8";
-    LC_PAPER = "it_IT.UTF-8";
-    LC_TELEPHONE = "it_IT.UTF-8";
-    LC_TIME = "it_IT.UTF-8";
-  };
+  users.users.f15u.extraGroups = ["networkmanager"];
 
   services.xserver.enable = true;
   services.xserver.displayManager.lightdm.enable = true;
@@ -125,18 +61,6 @@
   };
 
   # Define a user account. Don't forget to set a password with ‘passwd’.
-  users.users.f15u = {
-    isNormalUser = true;
-    description = "Federico";
-    extraGroups = [
-      "networkmanager"
-      "wheel"
-    ];
-    shell = pkgs.zsh;
-  };
-
-  users.defaultUserShell = pkgs.zsh;
-
   hardware.graphics = {
     enable = true;
     enable32Bit = true;
@@ -153,25 +77,12 @@
     package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
 
-  programs.zsh.enable = true;
-
-  programs.nix-ld.enable = true;
-
-  # Allow unfree packages
-  nixpkgs.config.allowUnfree = true;
-
   # List packages installed in system profile. To search, run:
   # $ nix search wget
   environment.systemPackages = with pkgs; [
     git
 
-    nixd
-
     xclip
-  ];
-
-  environment.shells = with pkgs; [
-    zsh
   ];
 
   # Some programs need SUID wrappers, can be configured further or are

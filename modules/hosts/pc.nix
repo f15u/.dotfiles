@@ -15,6 +15,11 @@ in {
       nixosModules.vnc
       nixosModules.claude
       nixosModules.cinnamon
+      nixosModules.nix
+      nixosModules.tuning
+      nixosModules.locale
+      nixosModules.nix-ld
+      nixosModules.user
       inputs.determinate.nixosModules.default
       inputs.nur.modules.nixos.default
       {
@@ -45,6 +50,7 @@ in {
           homeModules.caveman
           homeModules.ai-skills
           homeModules.cinnamon
+          homeModules.nix
           homeModules.ghostty
           homeModules.spotifast
           homeModules.power
