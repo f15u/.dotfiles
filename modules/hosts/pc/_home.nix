@@ -9,6 +9,7 @@
       [
         spotify
         vesktop
+        steam
       ];
 
     stateVersion = "25.05";
