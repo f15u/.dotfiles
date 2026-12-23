@@ -22,6 +22,7 @@ in {
       nixosModules.nix-ld
       nixosModules.user
       nixosModules.nvidia
+      nixosModules.steam
       inputs.determinate.nixosModules.default
       inputs.nur.modules.nixos.default
       {
