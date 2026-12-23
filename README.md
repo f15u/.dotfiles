@@ -15,11 +15,12 @@ Switch: `sudo nixos-rebuild switch --flake .` (pc), `darwin-rebuild switch --fla
 2. Put your SSH public key(s) in `modules/hosts/devbox/authorized_keys` (build fails while empty).
 3. Tailscale admin: add `tag:server` to `tagOwners`; create a reusable auth key tagged `tag:server`; disable key expiry for tagged nodes.
 4. 1Password: vault `devbox` with items `tailscale`, `claude`, `github` (fine-grained PAT per repo), each with the value in the `password` field. Create a service account with read-only access to that vault only.
-5. Save the service-account token to a local file `opnix-token`.
+5. Save the service-account token to a local file `opnix-token`. Write the netcup network settings (public addresses, gateways, DNS from the SCP Network tab) to `10-eth0.network` (`[Match] Name=eth0`, `[Network] Address=…/22`, `Address=…/64`, `Gateway=…`, `DNS=…`). Neither file is committed: this repo is public.
 6. Boot a stock Linux rescue/ISO on the VPS (or upload `nix build .#nixosConfigurations.installer.config.system.build.isoImage` via SCP panel: Media > DVD Drive). Check the disk with `lsblk`; if not `/dev/vda`, edit `disko` in `modules/hosts/devbox/default.nix`.
 7. Install:
    ```
-   mkdir -p extra/etc && cp opnix-token extra/etc/opnix-token && chmod 600 extra/etc/opnix-token
+   mkdir -p extra/etc/systemd/network && cp opnix-token extra/etc/opnix-token && chmod 600 extra/etc/opnix-token
+   cp 10-eth0.network extra/etc/systemd/network/
    nix run github:nix-community/nixos-anywhere -- --flake .#devbox --extra-files extra root@<public-ip>
    ```
 8. After reboot the node joins the tailnet as `devbox`. SSH on the public IP is closed; recovery is the netcup console or rescue mode.
