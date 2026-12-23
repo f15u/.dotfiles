@@ -3,17 +3,26 @@
     pkgs,
     inputs,
     config,
+    lib,
     ...
-  }:
-  {
+  }: let
+    isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  in {
+    # the macos app comes from the homebrew cask; the policies are written under
+    # both bundle ids the cask lists, as which one the app reads is unverified
+    targets.darwin.defaults."io.gitlab.librewolf-community.librewolf" = lib.mkIf isDarwin ({EnterprisePoliciesEnabled = true;} // config.programs.librewolf.policies);
+
     programs.librewolf = {
       enable = true;
-      # weekly pin ships a librewolf-bin version removed upstream (404)
-      package = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.librewolf-bin;
+      package =
+        if isDarwin
+        then null
+        else
+          # weekly pin ships a librewolf-bin version removed upstream (404)
+          inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.librewolf-bin;
+      darwinDefaultsId = lib.mkIf isDarwin "net.librewolf.librewolf";
 
-      nativeMessagingHosts = with pkgs; [
-        _1password-gui
-      ];
+      nativeMessagingHosts = lib.optionals (!isDarwin) [pkgs._1password-gui];
 
       policies = {
         Certificates = {
@@ -256,6 +265,13 @@
           ];
         };
       };
+    };
+  };
+
+  flake.modules.darwin.librewolf = {
+    homebrew = {
+      enable = true;
+      casks = ["librewolf"];
     };
   };
 }

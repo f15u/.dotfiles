@@ -41,6 +41,7 @@ When `claude` on devbox reports the sign-in expired:
    curl -fsSL https://install.determinate.systems/nix | sh -s -- install
    ```
    Open a new terminal afterwards.
+1b. Install Homebrew (the config installs the LibreWolf cask through it; nix-darwin does not install Homebrew itself): follow the command on https://brew.sh, then open a new terminal.
 2. Clone into `~/.dotfiles` (the config expects this exact path). A fresh Mac prompts to install the Command Line Tools for `git`; accept.
    ```
    git clone -b remove-workflow https://github.com/f15u/.dotfiles.git ~/.dotfiles
@@ -54,7 +55,8 @@ When `claude` on devbox reports the sign-in expired:
 4. Open a new terminal. From now on: `sudo darwin-rebuild switch --flake ~/.dotfiles` (the hostname is `macos` after step 3).
 5. Sign in to 1Password, enable the SSH agent (Settings > Developer). If the 1Password app from nixpkgs does not integrate with the browser or SSH agent, install it from 1password.com instead.
 6. Import the GPG secret key `163CB59F72D44DD0`, or signed commits fail.
-7. Connect to the server: `herdr --remote ssh://f15u@devbox` (needs Tailscale signed in: open the Tailscale app or run `tailscale up`).
+7. LibreWolf: open it once so it creates its profile. Check `about:policies` shows the policies; if empty, tell the maintainer (the cask has two bundle ids and only one is read). Check the 1Password extension connects.
+8. Connect to the server: `herdr --remote ssh://f15u@devbox` (needs Tailscale signed in: open the Tailscale app or run `tailscale up`).
 
 ## PC
 

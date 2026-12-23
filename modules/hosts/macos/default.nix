@@ -10,10 +10,12 @@ in {
       darwinModules.nix
       darwinModules.tailscale
       darwinModules."1password"
+      darwinModules.librewolf
       {
         nixpkgs.hostPlatform = "aarch64-darwin";
         nixpkgs.overlays = [
           inputs.nix-vscode-extensions.overlays.default
+          inputs.nur.overlays.default
         ];
 
         networking.hostName = "macos";
@@ -47,6 +49,7 @@ in {
           homeModules.herdr
           homeModules.ssh-client
           homeModules.vscodium
+          homeModules.librewolf
           homeModules.mutagen
           homeModules.nix
         ];
