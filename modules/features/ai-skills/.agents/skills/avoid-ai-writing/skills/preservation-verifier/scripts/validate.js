@@ -94,9 +94,11 @@ const AIDetectorValidate = (() => {
   const BLOCKQUOTE_BLOCK = /(?:^[ \t]*>[^\n]*(?:\n[ \t]*>[^\n]*)*)/gm;
   const MD_HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*$/gm;
   const URL = /https?:\/\/[^\s)>\]"'`]+/g;
-  const MD_LINK_TARGET = /\[[^\]\n]*\]\(([^)\s]+)[^)]*\)/g;
   const PATH = /(?:^|[\s(])((?:\.{0,2}\/)[A-Za-z0-9._~\-]+(?:\/[A-Za-z0-9._~\-]+)*|[A-Za-z]:\\[A-Za-z0-9._\\~\-]+)/g;
-  const NUMBER = /\b\d[\d,]*(?:\.\d+)?%?\b/g;
+  // The digits and any exponent ("1e6"), without the unit, so "200ms" and
+  // "200 ms" give the same figure. A trailing \b would skip every figure with
+  // letters attached ("200ms", "$5M").
+  const NUMBER = /\b\d+(?:,\d+)*(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
   // Tracking parameters this skill is documented to strip (SKILL.md,
   // "AI-tool URL parameters"). Kept in sync with the `ai-utm-source`
@@ -131,6 +133,73 @@ const AIDetectorValidate = (() => {
       }
     }
     return out.join('').replace(INLINE_CODE, (span) => ' '.repeat(span.length));
+  }
+
+  // Return UTF-16 offsets for both preservation and protectedRegions. A
+  // destination can include balanced parentheses or, inside <...>, spaces.
+  // Keep titles editable. Limit nesting to bound rescans of malformed input.
+  function markdownTargets(prose) {
+    const targets = [];
+    let offset = 0;
+    for (const line of prose.split('\n')) {
+      const destination = (from, definition) => {
+        let i = from;
+        while (line[i] === ' ' || line[i] === '\t') i++;
+        const angled = line[i] === '<';
+        if (angled) i++;
+        const start = i;
+        let depth = 0;
+        for (; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '\\' && /[!-/:-@[-`{-~]/.test(line[i + 1] || '')) {
+            i++;
+            continue;
+          }
+          if (angled) {
+            if (ch === '<') return;
+            if (ch === '>') break;
+          } else {
+            if (/\s/.test(ch)) break;
+            if (ch === '(' && ++depth > 32) return;
+            if (ch === ')' && --depth < 0) break;
+          }
+        }
+        if (start === i || depth > 0 || (angled && line[i] !== '>')) return;
+        const end = i;
+        if (angled) i++;
+        const sep = i;
+        while (line[i] === ' ' || line[i] === '\t') i++;
+        if (i > sep && (line[i] === '"' || line[i] === "'" || line[i] === '(')) {
+          const close = line[i] === '(' ? ')' : line[i];
+          for (i++; i < line.length && line[i] !== close; i++) {
+            if (line[i] === '\\') i++;
+          }
+          if (line[i] !== close) return;
+          i++;
+          while (line[i] === ' ' || line[i] === '\t') i++;
+        }
+        if (definition ? i < line.length && line[i] !== '\r' : line[i] !== ')') return;
+        targets.push([offset + start, offset + end]);
+        return i;
+      };
+
+      const ref = /^ {0,3}\[(?:\\.|[^\[\]\\])+\]:/.exec(line);
+      if (!ref || destination(ref[0].length, true) === undefined) {
+        let labels = 0;
+        for (let i = 0; i < line.length; i++) {
+          if (line[i] === '\\') {
+            i++;
+          } else if (line[i] === '[') {
+            labels++;
+          } else if (line[i] === ']' && labels) {
+            labels--;
+            if (line[i + 1] === '(') i = destination(i + 2, false) ?? i;
+          }
+        }
+      }
+      offset += line.length + 1;
+    }
+    return targets;
   }
 
   function normalizeUrl(u) {
@@ -207,9 +276,8 @@ const AIDetectorValidate = (() => {
    * required, so ordinary prose such as `use a | b in the shell` stays prose.
    * Scanning once by line avoids backtracking on long whitespace runs.
    */
-  function extractTableBlocks(text) {
-    const lines = text.split('\n');
-    const blocks = [];
+  function tableLineRanges(lines) {
+    const ranges = [];
     for (let i = 1; i < lines.length; i++) {
       const headerCells = tableCells(lines[i - 1]);
       const delimiterCells = tableCells(lines[i]);
@@ -217,10 +285,15 @@ const AIDetectorValidate = (() => {
         || headerCells.length !== delimiterCells.length) continue;
       let end = i;
       while (end + 1 < lines.length && tableCells(lines[end + 1])) end++;
-      blocks.push(lines.slice(i - 1, end + 1).join('\n'));
+      ranges.push([i - 1, end]); // first and last line index, inclusive
       i = end;
     }
-    return blocks;
+    return ranges;
+  }
+
+  function extractTableBlocks(text) {
+    const lines = text.split('\n');
+    return tableLineRanges(lines).map(([first, last]) => lines.slice(first, last + 1).join('\n'));
   }
 
   /** Collapse cell padding so a re-aligned table isn't reported as edited. */
@@ -250,11 +323,22 @@ const AIDetectorValidate = (() => {
    * list are counted.
    */
   function extractIndentedBlocks(text) {
+    return indentedBlocks(text).map((block) => block.text);
+  }
+
+  /**
+   * The parser behind extractIndentedBlocks(), which also keeps where each
+   * block sits: [{ text, start, end }], where `start` is the offset of the
+   * block's first line and `end` (exclusive) the end of its last line.
+   */
+  function indentedBlocks(text) {
     // Fenced lines are skipped so their indented content doesn't count. A tab
     // before the marker makes the line indented code, so that span is kept.
     const spans = fenceSpans(text).filter(([start]) => !/^ {0,3}\t/.test(text.slice(start, start + 4)));
     const lines = text.split('\n');
     const blocks = [];
+    const close = ({ lines: blockLines, start, end }) => ({ text: blockLines.join('\n'), start, end });
+    const columns = (value) => [...value].reduce((col, char) => char === '\t' ? col + 4 - col % 4 : col + 1, 0);
     let current = null;
     let inList = false;
     let listContentIndent = 0;
@@ -275,16 +359,17 @@ const AIDetectorValidate = (() => {
           inList = false;
           listContentIndent = 0;
         }
-        if (current !== null) blocks.push(current.join('\n'));
+        if (current !== null) blocks.push(close(current));
         current = null;
         prevBlank = true;
         continue;
       }
-      const isIndented = /^(?: {4}|\t)\S/.test(line);
+      // Four columns or more: a nested line ("        return 1") is still
+      // part of its block.
+      const isIndented = /^(?: {4}|\t)[ \t]*\S/.test(line);
       const isBlank = /^\s*$/.test(line);
       const listMarker = line.match(/^([ \t]*(?:[-*+]|\d+[.)]))([ \t]+)/);
       if (listMarker) {
-        const columns = (value) => [...value].reduce((col, char) => char === '\t' ? col + 4 - col % 4 : col + 1, 0);
         const markerEnd = columns(listMarker[1]);
         const padding = columns(listMarker[0]) - markerEnd;
         const contentIndent = markerEnd + (padding > 4 ? 1 : padding);
@@ -294,7 +379,10 @@ const AIDetectorValidate = (() => {
           listMarkerIndent = markerIndent;
         }
         inList = true;
-      } else if (!isBlank && !isIndented) {
+      } else if (!isBlank && columns(line.match(/^[ \t]*/)[0]) < listContentIndent) {
+        // A paragraph at the item's content indentation continues the list;
+        // only a line to its left ends it, however far it is indented
+        // ("100. item" has its content at column five).
         inList = false;
         listContentIndent = 0;
       }
@@ -302,14 +390,15 @@ const AIDetectorValidate = (() => {
       prevBlank = isBlank;
 
       if (isIndented && !inList && (current !== null || wasBlank)) {
-        if (current === null) current = [];
-        current.push(line);
+        if (current === null) current = { lines: [], start };
+        current.lines.push(line);
+        current.end = start + line.length;
       } else if (!isBlank && current !== null) {
-        blocks.push(current.join('\n'));
+        blocks.push(close(current));
         current = null;
       }
     }
-    if (current !== null) blocks.push(current.join('\n'));
+    if (current !== null) blocks.push(close(current));
     return blocks;
   }
 
@@ -336,9 +425,782 @@ const AIDetectorValidate = (() => {
     return shown.join(', ') + (list.length > n ? ` (+${list.length - n} more)` : '');
   }
 
+  function quoteSample(list, n = 3) {
+    return sample(list.map((s) => `"${s}"`), n);
+  }
+
   function wordCount(text) {
     const words = maskCode(text).trim().match(/\S+/g);
     return words ? words.length : 0;
+  }
+
+  // ═══ Claim polarity and certainty ═════════════════════════════════
+  /**
+   * A rewrite may reword a sentence freely, but dropping its "not" flips the
+   * claim, and dropping its only "may" turns a guess into a fact. These checks
+   * work per claim: each original sentence that carries a negation or hedge is
+   * aligned to the rewritten sentence that shares most of its content words,
+   * plus that sentence's neighbours, since rewrites merge and split sentences.
+   * They fire only when the claim survived and its polarity or uncertainty did
+   * not. A sentence with no match was deleted, which is not a flip, so it
+   * stays silent. Every finding is a warning: a heuristic over word sets can't
+   * tell "no more than $50" from "at most $50" reliably enough to block.
+   *
+   * The lexicons are asymmetric on purpose. The original side triggers on a
+   * narrow list; the rewritten side accepts a broad one ("fails", "lacks",
+   * "unavailable", "seems", "typically", "if"), because "does not work" →
+   * "fails" and "may help" → "helps when the set fits" are correct edits. A
+   * broad accept list costs recall only, matching the detector's FN bias.
+   *
+   * Polarity is compared per clause. A negation's scope is the content words
+   * after it in its clause (a clause ends at , ; : a dash, a parenthesis or
+   * "but"). The claim survived when half its scope is in the matched text, and
+   * it kept its polarity only when a matched clause holding a negation, or a
+   * new negative equivalent, also holds half that scope. So an unrelated "not"
+   * elsewhere in the sentence does not hide a flip.
+   *
+   * Edits this skill documents as correct stay silent:
+   *   - Contrast frames ("It's not X, it's Y", "isn't just X", "not X but
+   *     Y"): the rewrite drops the dismissed X, so the negation's scope is gone.
+   *   - Hedge stacks ("might possibly perhaps" → "might"): a sentence fires
+   *     only when it loses every hedge, never for a reduced count.
+   *   - "You can run X" → "Run X": modals after "you", modal-led questions,
+   *     and weak modals (can, would, should) in a sentence without a number.
+   *
+   * Linear time: one pass to split and tokenize each side, an inverted index
+   * from content stems to rewritten sentences, capped posting lists so a
+   * document of repeated sentences can't go quadratic, and capped scope
+   * windows so a run-on sentence can't either.
+   */
+  const NEGATIONS = new Set(['not', 'no', 'never', 'none', 'nor', 'nobody', 'nothing', 'nowhere', 'neither', 'without']);
+  // Rewritten-side words that keep a claim's negative polarity in other words.
+  const NEGATIVE_EQUIVALENTS = new Set([
+    'fail', 'fails', 'failed', 'failing', 'failure', 'failures', 'lack', 'lacks', 'lacked', 'lacking',
+    'miss', 'misses', 'missed', 'missing', 'absent', 'absence', 'unable', 'impossible', 'zero', '0',
+    'rarely', 'seldom', 'hardly', 'barely', 'scarcely', 'avoid', 'avoids', 'avoided', 'prevent',
+    'prevents', 'prevented', 'stop', 'stops', 'stopped', 'cease', 'ceased', 'refuse', 'refuses',
+    'refused', 'deny', 'denies', 'denied', 'reject', 'rejects', 'rejected', 'decline', 'declines',
+    'declined', 'exclude', 'excludes', 'excluded', 'except', 'omit', 'omits', 'omitted', 'instead',
+    'rather', 'few', 'fewer', 'less', 'only', 'anymore', 'false', 'wrong', 'broken',
+    'unless', 'against', 'contrary', 'free', 'drop', 'drops', 'dropped', 'remove', 'removes', 'removed',
+    'deprecated', 'discontinued', 'retired', 'former', 'formerly', 'ended', 'outside', 'earliest', 'latest', 'until',
+    'lose', 'loses', 'losing', 'lost', 'closed', 'off', 'blocked', 'banned', 'forbidden', 'prohibited',
+  ]);
+  // Original-side "not" uses that are minimizers the skill rewrites on purpose.
+  // The negation is ignored when the next word is one.
+  const NOT_MINIMIZERS = new Set(['just', 'only', 'merely', 'simply', 'solely', 'least']);
+  // Idioms whose negation is not a claim's polarity. Bounds ("no more than
+  // $50") are handled by UPPER_TAIL and LOWER_TAIL below.
+  const NEGATION_IDIOMS = [
+    ['if', 'not'], ['or', 'not'], ['not', 'to', 'mention'], ['no', 'doubt'], ['no', 'question'],
+    ['no', 'wonder'], ['no', 'matter'], ['nothing', 'but'], ['none', 'other'], ['not', 'until'],
+    ['no', 'sooner'], ['not', 'before'], ['not', 'after'],
+  ];
+  const STRONG_HEDGES = new Set(['may', 'might', 'could', 'likely', 'unlikely', 'possibly', 'perhaps', 'probably', 'maybe', 'potentially']);
+  const WEAK_MODALS = new Set(['can', 'would', 'should']);
+  // "appears to" and "seems to" qualify a claim; bare "appears" may not.
+  const HEDGE_VERBS = new Set(['appear', 'appears', 'appeared', 'seem', 'seems', 'seemed']);
+  const APPROXIMATORS = new Set(['approximately', 'approx', 'about', 'around', 'roughly', 'estimated', 'nearly', 'almost']);
+  // "about" after these is a topic, not an approximation ("questions about 5G").
+  const TOPICAL = new Set([
+    'talk', 'talks', 'talked', 'talking', 'think', 'thinking', 'ask', 'asked', 'asking', 'question',
+    'questions', 'know', 'learn', 'read', 'write', 'wrote', 'care', 'worry', 'worried', 'news',
+    'details', 'information', 'post', 'article', 'story', 'concerns', 'complaints', 'say', 'said',
+  ]);
+  // Rewritten-side words that keep a claim uncertain or conditional.
+  const HEDGE_EQUIVALENTS = new Set([
+    'presumably', 'apparently', 'seem', 'seems', 'seemed', 'appear', 'appears', 'appeared',
+    'suggest', 'suggests', 'suggested', 'tend', 'tends', 'tended', 'typically', 'usually', 'often',
+    'sometimes', 'generally', 'mostly', 'expected', 'expect', 'expects', 'estimate', 'estimates',
+    'some', 'if', 'unless', 'whether', 'possible', 'possibility', 'probable', 'chance', 'potential',
+    'risk', 'risks', 'uncertain', 'unclear', 'unknown', 'believed', 'thought', 'reportedly',
+    'projected', 'forecast', 'predicted',
+  ]);
+  // Rewritten-side words before a figure that keep it approximate or bounded
+  // ("under 40 ms", "on the order of 500", "a projected $40 million").
+  const FIGURE_QUALIFIERS = new Set([
+    ...APPROXIMATORS, 'approx', 'circa', 'ca', 'some', 'up', 'under', 'over', 'below', 'above',
+    'within', 'least', 'most', 'less', 'more', 'fewer', 'than', 'order', 'like', 'projected',
+    'expected', 'estimate', 'estimates', 'est', 'predicted', 'forecast', 'potential',
+  ]);
+  const NUMBER_WORDS = new Set([
+    'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+    'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty',
+    'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety',
+    'hundred', 'hundreds', 'thousand', 'thousands', 'million', 'millions', 'billion', 'billions',
+    'dozen', 'dozens', 'half', 'third', 'quarter', 'twice', 'double', 'triple',
+  ]);
+  const MONTHS = new Set(['january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december']);
+  const STOPWORDS = new Set((
+    'a an the and or but if then than so as at by for from in into of on onto to within over under '
+    + 'up down out off about around through across during between among per via '
+    + 'is are was were be been being am do does did done has have had having will shall would should can could '
+    + 'may might must it its this that these those there here they them their theirs he him his she her hers '
+    + 'we us our ours you your yours i me my mine who whom whose which what when where why how '
+    + "it's that's there's they're we're you're i'm he's she's let's what's "
+    + 'also just very really too more most much many such some any each every all both either other '
+    + 'own same only even still yet again further once now'
+  ).split(' '));
+  const APOSTROPHE = /[‘’ʼ]/g;
+  // Words, with internal ' - . kept and digit groups ("1,200") joined.
+  const WORD = /[\p{L}\p{N}]+(?:['\-.][\p{L}\p{N}]+|,\d{3}(?!\d))*/gu;
+  const ABBREVIATION = /(?:^|\s)(?:e\.g|i\.e|etc|vs|cf|approx|est|no|nos|fig|dr|mr|mrs|ms|st|jr|sr|inc|ltd|co|corp|u\.s|a\.m|p\.m)\.$/i;
+  // The corrective half of a contrast frame: "It's Y", "This is Y", "The real story is Y".
+  // A comparison bound after a negation: "not more than 5" is "at most 5".
+  // "not more than N" is an upper bound on N, "not less than N" a lower one.
+  const UPPER_TAIL = new Set(['more', 'greater', 'longer', 'later', 'higher', 'over']);
+  const LOWER_TAIL = new Set(['less', 'fewer', 'earlier', 'shorter', 'lower', 'under']);
+  // Rewritten-side words that state a bound on the figure after them.
+  const UPPER_LEAD = new Set(['maximum', 'max', 'within', 'under', 'below', 'capped']);
+  // Nouns that bound only a figure right after them ("a limit of $50",
+  // "a cap of 10"); "limit the damage" states no bound.
+  const LIMIT_LEAD = new Set(['limit', 'limits', 'cap', 'ceiling']);
+  // Clock suffixes, which are never the figure ("5 a.m. or earlier").
+  const CLOCK_SUFFIX = /^(?:a\.m|p\.m|am|pm)$/;
+  // "by" and "before" bound only a date or time ("by June 1"); "rose by 10"
+  // is a change, not a limit.
+  const DEADLINE_LEAD = new Set(['by', 'before']);
+  const DEADLINES = new Set([
+    'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+    'noon', 'midnight', 'tomorrow', 'tonight', 'today', 'end',
+  ]);
+  const LOWER_LEAD = new Set(['minimum', 'min']);
+  const FRAME_OPENER = /^(?:it's|it is|it was|this is|that's|that is|they're|they are|the real|what matters)\b/i;
+  const CLOSING_MARKS =/[*_)\]"'”’»]/;
+  const POSTING_CAP = 64;
+  const MIN_OVERLAP = 0.5;
+  const SCOPE_WINDOW = 12;
+
+  /** Crude suffix stripping so "fix"/"fixes"/"fixed" and "reduce"/"reduces" compare equal. */
+  function stem(word) {
+    const w = word.replace(/'s$/, '');
+    for (const suffix of ['ies', 'ing', 'ed', 'es', 's', 'e']) {
+      if (w.endsWith(suffix) && !(suffix === 's' && w.endsWith('ss')) && w.length - suffix.length >= 3) {
+        return suffix === 'ies' ? w.slice(0, -3) + 'y' : w.slice(0, -suffix.length);
+      }
+    }
+    return w;
+  }
+
+  /**
+   * Lowercase tokens with "n't" and "cannot" split into a base word and "not".
+   * Each token records the body offset where it ends, for clause breaks.
+   */
+  function claimTokens(body) {
+    const out = [];
+    for (const m of body.matchAll(WORD)) {
+      const raw = m[0];
+      const end = m.index + raw.length;
+      const lower = raw.toLowerCase();
+      if (lower === 'cannot') {
+        out.push({ word: 'can', raw, start: m.index, end }, { word: 'not', raw, start: m.index, end });
+      } else if (/n't$/.test(lower) && lower.length > 3) {
+        const base = lower.slice(0, -3);
+        out.push({ word: { wo: 'will', ca: 'can', sha: 'shall', ai: 'is' }[base] || base, raw, start: m.index, end },
+          { word: 'not', raw, start: m.index, end });
+      } else {
+        out.push({ word: lower, raw, start: m.index, end });
+      }
+    }
+    return out;
+  }
+
+  const isNumberToken = (word) => /^\d/.test(word) || NUMBER_WORDS.has(word)
+    || /^(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-/.test(word);
+  const isContent = (word) => !STOPWORDS.has(word) && !NEGATIONS.has(word)
+    && !STRONG_HEDGES.has(word) && !APPROXIMATORS.has(word) && (word.length > 1 || /\d/.test(word));
+
+  // Markup inside an HTML block is not prose: mask the tags and the comment
+  // delimiters, so a `>` before a digit cannot read as a "greater than" bound
+  // and tag names cannot join a sentence's content words — while the text of a
+  // comment stays visible, because a comment's words are still claims.
+  const HTML_BLOCK_MARKUP = /<[!?/]?[A-Za-z][^>]*>|<!--|--!?>/g;
+
+  /**
+   * Mask protected regions, headings (ATX up to three spaces in, and Setext),
+   * keeping offsets and newlines.
+   */
+  function claimProse(text) {
+    const chars = text.split('');
+    const blank = (from, to) => {
+      for (let i = from; i < to; i += 1) if (chars[i] !== '\n') chars[i] = ' ';
+    };
+    for (const { kind, start, end } of protectedRegions(text)) {
+      // Masking hides a region from the claim checks. Fences and frontmatter
+      // have a preservation check of their own, so their claims stay hidden
+      // here. Indented code and HTML blocks have none: diff-spans protects a
+      // block's bytes, not its meaning, so a dropped "not" inside one would go
+      // unreported if the text were masked.
+      if (kind === 'indented-code') continue;
+      if (kind === 'html-block') {
+        for (const m of text.slice(start, end).matchAll(HTML_BLOCK_MARKUP)) {
+          blank(start + m.index, start + m.index + m[0].length);
+        }
+        continue;
+      }
+      blank(start, end);
+    }
+    // Line by line: a regex spanning two lines backtracks quadratically on
+    // one long line.
+    const lines = chars.join('').split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      const setext = i + 1 < lines.length && /\S/.test(lines[i]) && /^ {0,3}(?:=+|-+)[ \t]*$/.test(lines[i + 1]);
+      if (setext || /^ {0,3}#{1,6}(?:[ \t]|$)/.test(lines[i])) lines[i] = ' '.repeat(lines[i].length);
+      if (setext) lines[i + 1] = ' '.repeat(lines[i + 1].length);
+    }
+    return lines.join('\n');
+  }
+
+  /**
+   * Prose sentences. Boundaries: . ! ? (and any closing emphasis, bracket or
+   * quote) before whitespace, unless after a known abbreviation; a blank line;
+   * or a line that opens a list item, heading or table row. A soft line break
+   * inside a paragraph is a space.
+   */
+  function claimSentences(text) {
+    const masked = claimProse(text);
+    const bodies = [];
+    let start = 0;
+    const push = (end) => {
+      const body = masked.slice(start, end).replace(/\s+/g, ' ').trim();
+      if (body) bodies.push(body);
+      start = end;
+    };
+    for (let i = 0; i < masked.length; i += 1) {
+      const c = masked[i];
+      if (c === '\n') {
+        if (/^[ \t]*(?:\n|[-*+][ \t]|\d+[.)][ \t]|\||#)/.test(masked.slice(i + 1, i + 41))) push(i + 1);
+      } else if (c === '.' || c === '!' || c === '?') {
+        let j = i + 1;
+        while (j < masked.length && CLOSING_MARKS.test(masked[j])) j += 1;
+        if (!/\s/.test(masked[j] || ' ')) continue;
+        if (c === '.' && j === i + 1 && ABBREVIATION.test(masked.slice(Math.max(0, i - 6), i + 1))) continue;
+        push(j);
+        i = j - 1;
+      }
+    }
+    push(masked.length);
+    return bodies.map((raw, index) => {
+      const body = raw.replace(APOSTROPHE, "'");
+      const tokens = claimTokens(body);
+      const words = tokens.map((t) => t.word);
+      const stemList = words.filter(isContent).map(stem);
+      const stems = new Set(stemList);
+      const stemCounts = new Map();
+      for (const st of stemList) stemCounts.set(st, (stemCounts.get(st) || 0) + 1);
+      const sentence = { index, body, tokens, words, stems, stemCounts };
+      addClauses(sentence);
+      return sentence;
+    });
+  }
+
+  /**
+   * For each token, the index where its clause starts and ends. A clause
+   * breaks before a token that follows , ; : a dash or a parenthesis, and
+   * before "but", so "not X but Y" scopes the negation to X. Linear passes.
+   */
+  function addClauses(sentence) {
+    const { words, tokens, body } = sentence;
+    const breakBefore = new Array(words.length).fill(false);
+    for (let i = 1; i < tokens.length; i += 1) {
+      if (tokens[i].start === tokens[i - 1].start) continue; // the "not" of "doesn't"
+      if (words[i] === 'but' || /[,;:–—()]|\s-\s/.test(body.slice(tokens[i - 1].end, tokens[i].start))) breakBefore[i] = true;
+    }
+    sentence.clauseStart = new Array(words.length);
+    sentence.clauseEnd = new Array(words.length);
+    let begin = 0;
+    for (let i = 0; i < words.length; i += 1) {
+      if (breakBefore[i]) begin = i;
+      sentence.clauseStart[i] = begin;
+    }
+    let end = words.length;
+    for (let i = words.length - 1; i >= 0; i -= 1) {
+      sentence.clauseEnd[i] = end;
+      if (breakBefore[i]) end = i;
+    }
+  }
+
+  const startsWith = (words, i, seq) => seq.every((w, k) => words[i + k] === w);
+
+  /** The figure a bound applies to: the first number or content word in the next three tokens. */
+  function boundFigure(words, from) {
+    for (let k = from; k < Math.min(words.length, from + 3); k += 1) {
+      if (isNumberToken(words[k]) || isContent(words[k])) return stem(words[k]);
+    }
+    return null;
+  }
+
+  /** "17:00": a 24-hour time, which the tokenizer splits at the colon. */
+  const isClockTime = (sentence, i) => /^(?:[01]?\d|2[0-3])$/.test(sentence.words[i] || '')
+    && /^[0-5]\d$/.test(sentence.words[i + 1] || '')
+    && sentence.body.slice(sentence.tokens[i].end, sentence.tokens[i + 1].start) === ':';
+
+  /**
+   * Every "direction|figure" bound a sentence states, found in one pass,
+   * mapped to the content stems of each clause that states it, so a cap in
+   * one clause can't stand in for a negated bound in another.
+   */
+  function statedBounds(sentence, clauseOf) {
+    const { words } = sentence;
+    const bounds = new Map();
+    const add = (dir, from, at) => {
+      const figure = boundFigure(words, from);
+      if (!figure) return;
+      const key = `${dir}|${figure}`;
+      if (!bounds.has(key)) bounds.set(key, []);
+      const clauses = bounds.get(key);
+      if (clauses.length < POSTING_CAP) clauses.push(clauseOf(at));
+    };
+    for (let i = 0; i < words.length; i += 1) {
+      const w = words[i];
+      const next = words[i + 1];
+      if (w === 'up' && next === 'to') add('upper', i + 2, i);
+      else if (w === 'at' && next === 'most') add('upper', i + 2, i);
+      else if (w === 'at' && next === 'least') add('lower', i + 2, i);
+      else if (w === 'at' && next === 'the' && words[i + 2] === 'most') add('upper', i + 3, i);
+      else if (w === 'at' && next === 'the' && words[i + 2] === 'least') add('lower', i + 3, i);
+      else if (UPPER_LEAD.has(w)) add('upper', i + 1, i);
+      else if (LIMIT_LEAD.has(w) && (isNumberToken(next || '') || next === 'of' && isNumberToken(words[i + 2] || ''))) add('upper', i + 1, i);
+      else if (w === 'limited' && next === 'to' && isNumberToken(words[i + 2] || '')) add('upper', i + 2, i);
+      else if (DEADLINE_LEAD.has(w) && (MONTHS.has(next) || next === 'may' || DEADLINES.has(next) || isClockTime(sentence, i + 1)
+        || /^\d{1,2}$/.test(next || '') && CLOCK_SUFFIX.test(words[i + 2] || ''))) add('upper', i + 1, i);
+      else if (LOWER_LEAD.has(w)) add('lower', i + 1, i);
+      else if (w === 'or' && i > 0 && ['fewer', 'less', 'earlier', 'sooner', 'more', 'greater', 'later', 'longer'].includes(next)) {
+        // The figure before "or": "5 a.m. or earlier" bounds 5, not "a.m".
+        const at = CLOCK_SUFFIX.test(words[i - 1]) && i > 1 ? i - 2 : i - 1;
+        add(['fewer', 'less', 'earlier', 'sooner'].includes(next) ? 'upper' : 'lower', at, i);
+      }
+    }
+    return bounds;
+  }
+
+  /**
+   * Negations in an original sentence that state a claim: not minimizers
+   * ("not just"), idioms or bounds ("if not", "no more than"), number
+   * abbreviations ("no. 5"), or a leading contraction in a rhetorical
+   * question ("Isn't it fast?").
+   */
+  function claimNegations(sentence) {
+    const { words, tokens } = sentence;
+    const found = [];
+    const question = /\?\s*$/.test(sentence.body);
+    for (let i = 0; i < words.length; i += 1) {
+      const w = words[i];
+      if (!NEGATIONS.has(w)) continue;
+      if (w === 'not' && NOT_MINIMIZERS.has(words[i + 1])) continue;
+      if (NEGATION_IDIOMS.some((seq) => seq.some((s, k) => s === w && startsWith(words, i - k, seq)))) continue;
+      if (w === 'no' && /^\d/.test(words[i + 1] || '') && sentence.body[tokens[i].end] === '.') continue;
+      if (question && i === 1 && /n't$/i.test(tokens[0].raw)) continue;
+      // The negated claim: content words after the negation in its clause, or
+      // before it when nothing follows ("Nobody does."). Windows are capped so
+      // a run-on sentence of negations stays linear.
+      const clauseEnd = Math.min(sentence.clauseEnd[i], i + 1 + SCOPE_WINDOW);
+      // A bound later in the clause ("may not carry more than 5 days") is a
+      // limit, which "up to 5 days" states without a negation. Such a
+      // negation counts as kept when the rewrite bounds the same figure in the
+      // same direction ("at most 5", "5 or fewer"), never the opposite one
+      // ("at least 5").
+      let bound = null;
+      let boundScope = null;
+      for (let t = i + 1; t + 1 < clauseEnd; t += 1) {
+        if (words[t + 1] !== 'than' || !(UPPER_TAIL.has(words[t]) || LOWER_TAIL.has(words[t]))) continue;
+        const figure = boundFigure(words, t + 2);
+        if (figure) {
+          bound = `${UPPER_TAIL.has(words[t]) ? 'upper' : 'lower'}|${figure}`;
+          // The rewritten bound must sit in a clause that shares a word only
+          // this clause uses ("overnight" in "the daytime rate is at the most
+          // $100, but the overnight rate is not higher than $100").
+          const clause = words.slice(Math.max(sentence.clauseStart[i], i - SCOPE_WINDOW), clauseEnd)
+            .filter((x) => isContent(x) && x !== words[t]).map(stem);
+          const counts = new Map();
+          for (const st of clause) counts.set(st, (counts.get(st) || 0) + 1);
+          const own = [...counts.keys()].filter((st) => (sentence.stemCounts.get(st) || 0) <= counts.get(st));
+          boundScope = own.length ? own : [...counts.keys()];
+        }
+        break;
+      }
+      let scope = words.slice(i + 1, clauseEnd).filter(isContent).slice(0, 6).map(stem);
+      if (scope.length === 0) {
+        scope = words.slice(Math.max(sentence.clauseStart[i], i - SCOPE_WINDOW), i).filter(isContent).map(stem);
+      }
+      // A scope word the sentence also uses outside the scope ("steady" in
+      // "it was steady and ... not having something steady") is no evidence
+      // that this claim survived, unless it is all the scope has.
+      const inScope = new Map();
+      for (const st of scope) inScope.set(st, (inScope.get(st) || 0) + 1);
+      const distinct = [...inScope.keys()].filter((st) => (sentence.stemCounts.get(st) || 0) <= inScope.get(st));
+      if (scope.length) found.push({ index: i, word: w, bound, boundScope, scope: distinct.length ? distinct : [...inScope.keys()] });
+    }
+    return found;
+  }
+
+  /** "May" the month, not the modal: capitalized and not opening a "May I" request. */
+  function isMonthMay(tokens, i) {
+    const next = tokens[i + 1] ? tokens[i + 1].word : '';
+    return tokens[i].raw === 'May' && !['i', 'we', 'you'].includes(next)
+      || /^\d/.test(next) || MONTHS.has(next);
+  }
+
+  /** Hedge words that qualify a claim, as opposed to an instruction or a request. */
+  function isHedge(tokens, i, numbered) {
+    const w = tokens[i].word;
+    const prev = i > 0 ? tokens[i - 1].word : '';
+    if (w === 'may' && isMonthMay(tokens, i)) return false;
+    if (HEDGE_VERBS.has(w)) return tokens[i + 1] !== undefined && tokens[i + 1].word === 'to';
+    const modal = WEAK_MODALS.has(w) || ['may', 'could'].includes(w);
+    if (modal && (prev === 'you' || i === 0 && tokens.length > 1 && ['i', 'we', 'you'].includes(tokens[1].word))) return false;
+    if (STRONG_HEDGES.has(w)) return !(w === 'could' && tokens[i + 1] && tokens[i + 1].word === 'not');
+    return WEAK_MODALS.has(w) && numbered && !(tokens[i + 1] && tokens[i + 1].word === 'not');
+  }
+
+  /** Hedges and approximated figures an original sentence uses to qualify a claim. */
+  function claimHedges(sentence) {
+    const { words, tokens } = sentence;
+    const hedges = [];
+    const figures = [];
+    const numbered = words.some((w) => /\d/.test(w));
+    for (let i = 0; i < words.length; i += 1) {
+      const w = words[i];
+      if (isHedge(tokens, i, numbered)) hedges.push(w);
+      if (APPROXIMATORS.has(w) && !(w === 'about' && TOPICAL.has(words[i - 1]))) {
+        for (let k = i + 1; k < Math.min(words.length, i + 4); k += 1) {
+          if (isNumberToken(words[k])) {
+            figures.push(words[k]);
+            break;
+          }
+        }
+      }
+    }
+    for (const m of sentence.body.matchAll(/[~≈]\s?(\d[\d,.]*)/g)) figures.push(m[1].replace(/\.$/, ''));
+    return { hedges, figures };
+  }
+
+  /**
+   * Per-sentence facts for the rewritten side, computed once: content stems
+   * of each clause holding a negation, of each clause holding a negative
+   * equivalent (with prefixed words like "incomplete" kept apart, since they
+   * count only on a stem the original used), the hedge words, and the figures
+   * a qualifier or bound sits next to.
+   */
+  function claimProfile(sentence) {
+    if (sentence.profile) return sentence.profile;
+    const { words, tokens } = sentence;
+    const clauseStems = new Map();
+    const clauseOf = (i) => {
+      const at = sentence.clauseStart[i];
+      if (!clauseStems.has(at)) {
+        clauseStems.set(at, new Set(words.slice(at, sentence.clauseEnd[i]).filter(isContent).map(stem)));
+      }
+      return clauseStems.get(at);
+    };
+    const p = {
+      negations: clauseIndex(), equivalents: clauseIndex(), equivalentCount: 0, affixes: [],
+      hedge: false, hedgeLike: 0, qualified: new Set(), bounds: statedBounds(sentence, clauseOf),
+    };
+    for (let i = 0; i < words.length; i += 1) {
+      const w = words[i];
+      if (NEGATIONS.has(w)) {
+        indexClause(p.negations, sentence.clauseStart[i], clauseOf(i));
+      } else if (NEGATIVE_EQUIVALENTS.has(w) || /^non-/.test(w) || /-(?:free|less)$/.test(w) || (/^(?:un|non)/.test(w) && w.length > 5)) {
+        p.equivalentCount += 1;
+        indexClause(p.equivalents, sentence.clauseStart[i], clauseOf(i));
+      } else if (p.affixes.length < POSTING_CAP) {
+        const m = w.match(/^(?:un|in|im|ir|il|dis|non)(.{3,})$/);
+        if (m) p.affixes.push({ stem: stem(m[1]), clause: clauseOf(i) });
+      }
+      if (STRONG_HEDGES.has(w) && !(w === 'may' && isMonthMay(tokens, i)) || WEAK_MODALS.has(w)
+        || (HEDGE_VERBS.has(w) && words[i + 1] === 'to')) p.hedge = true;
+      if (HEDGE_EQUIVALENTS.has(w)) p.hedgeLike += 1;
+      if (isNumberToken(w)) {
+        const before = words.slice(Math.max(0, i - 3), i);
+        // After the figure, past a unit: "20 kg or so", "80 kg, give or take".
+        const after = words.slice(i + 1, i + 5).join(' ');
+        if (before.some((x) => FIGURE_QUALIFIERS.has(x)) || /^(?:\S+ )?(?:or (?:more|less|fewer|so)|give or take|ish)\b/.test(after)
+          || /\bshy of$/.test(before.join(' '))) p.qualified.add(w);
+      }
+    }
+    for (const m of sentence.body.matchAll(/[~≈<>≤≥]\s?(\d[\d,.]*)/g)) p.qualified.add(m[1].replace(/\.$/, ''));
+    sentence.profile = p;
+    return p;
+  }
+
+  /** Clause stem sets, indexed by stem with capped postings, for scope lookups. */
+  const clauseIndex = () => ({ ids: new Set(), byStem: new Map() });
+  function indexClause(index, id, stems) {
+    if (index.ids.has(id)) return;
+    index.ids.add(id);
+    for (const st of stems) {
+      const list = index.byStem.get(st);
+      if (!list) index.byStem.set(st, [id]);
+      else if (list.length <= POSTING_CAP) list.push(id);
+    }
+  }
+
+  /**
+   * True when one indexed clause holds half of `scope` (more than half when
+   * `strict`, used for negative equivalents such as "remove", which a
+   * neighbouring sentence can hold for its own reasons). A stem in more than
+   * POSTING_CAP clauses counts as present in all of them: that can only hide a
+   * finding, never invent one.
+   */
+  function coversHalf(index, scope, strict = false) {
+    if (index.ids.size === 0) return false;
+    const counts = new Map();
+    let common = 0;
+    for (const st of scope) {
+      const list = index.byStem.get(st);
+      if (!list) continue;
+      if (list.length > POSTING_CAP) common += 1;
+      else for (const id of list) counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    let best = 0;
+    for (const n of counts.values()) best = Math.max(best, n);
+    return strict ? (best + common) * 2 > scope.length : (best + common) * 2 >= scope.length;
+  }
+
+  /** The rewritten sentences that carry an original sentence's claim, or null if it was deleted. */
+  function alignedSentences(sentence, total, rewritten, postings, used) {
+    const scores = new Map();
+    for (const s of sentence.stems) {
+      const list = postings.get(s);
+      if (!list || list.length > POSTING_CAP) continue;
+      for (const id of list) if (!used.has(id)) scores.set(id, (scores.get(id) || 0) + 1);
+    }
+    let best = -1;
+    let bestScore = 0;
+    const expected = rewritten.length * (sentence.index / Math.max(1, total));
+    for (const [id, shared] of scores) {
+      const score = shared / sentence.stems.size;
+      if (score > bestScore || (score === bestScore && Math.abs(id - expected) < Math.abs(best - expected))) {
+        best = id;
+        bestScore = score;
+      }
+    }
+    if (best === -1 || bestScore < MIN_OVERLAP) return null;
+    const aligned = [rewritten[best]];
+    const close = [rewritten[best]];
+    for (const id of [best - 1, best + 1]) {
+      if (!scores.has(id)) continue;
+      aligned.push(rewritten[id]);
+      if (scores.get(id) / sentence.stems.size >= MIN_OVERLAP) close.push(rewritten[id]);
+    }
+    return { best: rewritten[best], aligned, close };
+  }
+
+  const halfOf = (scope, stems) => scope.filter((s) => stems.has(s)).length * 2 >= scope.length;
+
+  // Index exact frames only on unmatched sentences. Refuse ambiguous frames
+  // instead of guessing which replica a replacement belongs to. Each sentence
+  // contributes at most one key to each index, even with repeated figures.
+  function uniqueFrame(map, frame, value) {
+    map.set(frame, map.has(frame) ? null : value);
+  }
+
+  const UNITS = new Map([
+    ['ms', 'millisecond', 'milliseconds'], ['s', 'sec', 'secs', 'second', 'seconds'],
+    ['min', 'mins', 'minute', 'minutes'], ['h', 'hr', 'hrs', 'hour', 'hours'],
+    ['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years'],
+    ['mg', 'milligram', 'milligrams'], ['g', 'gram', 'grams'], ['kg', 'kilogram', 'kilograms'],
+    ['mm', 'millimeter', 'millimeters'], ['cm', 'centimeter', 'centimeters'],
+    ['km', 'kilometer', 'kilometers'], ['%', 'percent'], ['percentage point', 'percentage points'],
+    ['kb', 'kilobyte', 'kilobytes'], ['mb', 'megabyte', 'megabytes'], ['gb', 'gigabyte', 'gigabytes'],
+    ['thousand'], ['million'], ['billion'], ['trillion'],
+  ].flatMap((group) => group.map((unit) => [unit, group[0]])));
+  const UNIT = /^(%|percentage points?\b|[a-z]+\b)/;
+  const LIMIT = /\b(at least|at most|up to|no more than|no less than|more than|less than|fewer than) (?=[$€£]?\d)/;
+  const LIMIT_KIND = {
+    'at least': '>=', 'no less than': '>=', 'more than': '>',
+    'at most': '<=', 'up to': '<=', 'no more than': '<=', 'less than': '<', 'fewer than': '<',
+  };
+  const ATTRIBUTION = /^(?:According to ([A-Z][\w'-]*), |([A-Z][\w'-]*) (?:said|reported|claimed|confirmed|estimated) (?:that )?)(.+)$/;
+  const ENDORSEMENT = /^(?:our |the )?(?:customers|users|clients|reviewers|critics|participants|investors) (?:loved|praised|endorsed|recommended|applauded|welcomed) .+/;
+
+  // Match only a complete standalone result, not a substring that might
+  // still have its own restriction. Moving the condition stays silent.
+  function conditionParts(text) {
+    const front = /^(only if|if|unless|provided that|as long as) ([^,]+), (.+)$/.exec(text);
+    if (front) return { marker: front[1], condition: front[2], result: front[3] };
+    const tail = /,? (only if|if|unless|provided that|as long as) (.+)$/.exec(text);
+    return tail && { marker: tail[1], condition: tail[2], result: text.slice(0, tail.index) };
+  }
+
+  function indexClaims(sentences, skip) {
+    const frames = { roles: new Set(), figures: new Map(), units: new Map(), limits: new Map(),
+      speakers: new Map(), results: new Map(), conditions: new Map(), bodies: new Set() };
+    for (const { index, body } of sentences) {
+      if (skip.has(index)) continue;
+      const text = body.toLowerCase().replace(/[.!]$/, '');
+      frames.bodies.add(text);
+      const parts = conditionParts(text);
+      if (parts) {
+        const { marker, condition, result } = parts;
+        uniqueFrame(frames.results, result, body);
+        uniqueFrame(frames.conditions, JSON.stringify([condition, result]), { value: marker === 'unless', body });
+      }
+      const speaker = ATTRIBUTION.exec(body);
+      if (speaker && !STOPWORDS.has((speaker[1] || speaker[2]).toLowerCase())) {
+        uniqueFrame(frames.speakers, speaker[3].toLowerCase().replace(/[.!]$/, ''),
+          { value: speaker[1] || speaker[2], body });
+      }
+      const role = /^([A-Z][\w'-]*) (paid|hired|sued|acquired|owes|owns|bought|sold|lent|sent) ([A-Z][\w'-]*)(?=[ .!?]|$)(.*)$/.exec(body);
+      if (role && role[1] !== role[3]) {
+        const [, subject, verb, object, rest] = role;
+        frames.roles.add(`${object} ${verb} ${subject}${rest}`.replace(/[.!]$/, ''));
+      }
+      const numbers = [...text.matchAll(NUMBER)];
+      if (numbers.length !== 1 || !/[a-z]/.test(text)) continue;
+      const number = numbers[0][0];
+      uniqueFrame(frames.figures, text.replace(NUMBER, '#'), { number, body });
+      const limit = LIMIT.exec(text);
+      const bare = limit ? text.slice(0, limit.index) + text.slice(limit.index + limit[0].length) : text;
+      const value = limit ? LIMIT_KIND[limit[1]] : null;
+      uniqueFrame(frames.limits, bare, { value, body });
+
+      const end = numbers[0].index + number.length;
+      const tail = text.slice(end).trimStart();
+      const unit = UNIT.exec(tail);
+      if (unit && UNITS.has(unit[0])) {
+        uniqueFrame(frames.units, text.slice(0, end) + '#' + tail.slice(unit[0].length),
+          { value: UNITS.get(unit[0]), body });
+      }
+    }
+    return frames;
+  }
+
+  function changedValues(source, target) {
+    const changes = [];
+    for (const [frame, old] of source) {
+      const next = target.get(frame);
+      if (old && next && old.value !== next.value) {
+        changes.push(`"${old.body}" → "${next.body}"`);
+      }
+    }
+    return changes;
+  }
+
+  function claimChanges(before, after, kept, used) {
+    const source = indexClaims(before, kept);
+    const target = indexClaims(after, used);
+    const reversed = before.filter(s => !kept.has(s.index) && target.roles.has(s.body.replace(/[.!]$/, ''))).map(s => s.body);
+    const moves = new Set();
+    const swapped = [];
+    for (const [frame, old] of source.figures) {
+      const next = target.figures.get(frame);
+      if (old && next && old.number !== next.number) moves.add(`${old.number}:${next.number}`);
+    }
+    for (const [frame, old] of source.figures) {
+      const next = target.figures.get(frame);
+      if (old && next && moves.has(`${next.number}:${old.number}`)) swapped.push(old.body);
+    }
+    const droppedConditions = [];
+    for (const [result, body] of source.results) {
+      if (body && target.bodies.has(result) && !target.results.has(result)) droppedConditions.push(body);
+    }
+    // Require every source sentence to survive. A reviewer's paraphrase
+    // or a sentence split is not sufficient evidence of a new endorsement.
+    const endorsements = [];
+    if (before.length && kept.size === before.length && after.length > before.length) {
+      const existing = new Set(before.map(s => s.body.toLowerCase().replace(/[.!]$/, '')));
+      for (const s of after) {
+        const text = s.body.toLowerCase().replace(/[.!]$/, '');
+        if (!used.has(s.index) && !existing.has(text) && ENDORSEMENT.test(text) && !text.endsWith('?')) {
+          endorsements.push(s.body);
+        }
+      }
+    }
+    return { reversed, swapped, droppedConditions, endorsements,
+      reversedConditions: changedValues(source.conditions, target.conditions),
+      speakers: changedValues(source.speakers, target.speakers),
+      units: changedValues(source.units, target.units),
+      limits: changedValues(source.limits, target.limits) };
+  }
+
+  function claimInvariants(original, rewritten) {
+    const before = claimSentences(original);
+    const after = claimSentences(rewritten);
+    const postings = new Map();
+    const verbatim = new Map();
+    // Rewritten sentences a verbatim source sentence already claimed; they
+    // can't also stand in for a reworded copy.
+    const used = new Set();
+    for (const s of after) {
+      const key = s.body.toLowerCase();
+      if (!verbatim.has(key)) verbatim.set(key, { ids: [], next: 0 });
+      verbatim.get(key).ids.push(s.index);
+      for (const st of s.stems) {
+        const list = postings.get(st);
+        if (!list) postings.set(st, [s.index]);
+        else if (list.length <= POSTING_CAP) list.push(s.index);
+      }
+    }
+    // A sentence that survived word for word kept its claim, wherever it
+    // moved. Each rewritten copy vouches for one source copy, claimed before
+    // any alignment so a reworded copy can't borrow it.
+    const kept = new Set();
+    for (const sentence of before) {
+      // A cursor, not shift(): thousands of identical copies stay linear.
+      const copies = verbatim.get(sentence.body.toLowerCase());
+      if (copies && copies.next < copies.ids.length) {
+        used.add(copies.ids[copies.next]);
+        copies.next += 1;
+        kept.add(sentence.index);
+      }
+    }
+    const out = { ...claimChanges(before, after, kept, used), flipped: [], dropped: [], hedges: [], approximations: [] };
+    for (const sentence of before) {
+      if (sentence.stems.size === 0 || kept.has(sentence.index)) continue;
+      const negations = claimNegations(sentence);
+      const { hedges, figures } = claimHedges(sentence);
+      if (negations.length === 0 && hedges.length === 0 && figures.length === 0) continue;
+      const match = alignedSentences(sentence, before.length, after, postings, used);
+      if (!match) continue;
+      const has = (st) => match.aligned.some((s) => s.stems.has(st));
+      const quote = sentence.body.length > 90 ? `${sentence.body.slice(0, 87)}...` : sentence.body;
+      const own = claimProfile(sentence);
+      const profiles = match.aligned.map(claimProfile);
+
+      // A negation survived when half its scope is in the matched text; one
+      // whose scope is gone was dropped with that claim (the dismissed half of
+      // a contrast frame). It kept its polarity when a matched clause holding
+      // a negation, or a negative equivalent the original sentence didn't
+      // already have, also holds half its scope.
+      // In a contrast frame ("It isn't X. It's Y." or "isn't X, it's Y") the
+      // rewrite keeps Y, which often repeats a word of X, so the dismissed
+      // claim must keep more than half its scope to count as surviving.
+      const next = before[sentence.index + 1];
+      const framed = (n) => FRAME_OPENER.test(next && sentence.clauseEnd[n.index] === sentence.words.length ? next.body : '')
+        || FRAME_OPENER.test(sentence.words.slice(sentence.clauseEnd[n.index], sentence.clauseEnd[n.index] + 3).join(' '));
+      const flips = negations.filter((n) => {
+        const { scope } = n;
+        const kept = scope.filter(has).length * 2;
+        if (framed(n) ? kept <= scope.length : kept < scope.length) return false;
+        if (n.bound && match.close.some((s) => (claimProfile(s).bounds.get(n.bound) || [])
+          .some((clause) => n.boundScope.some((st) => clause.has(st))))) return false;
+        // profiles[0] is the best match; a neighbour's equivalent must cover
+        // more than half the scope ("Staff can remove records" is not "does
+        // not retain records").
+        return !profiles.some((p, k) => coversHalf(p.negations, scope)
+          || (p.equivalentCount > own.equivalentCount && coversHalf(p.equivalents, scope, k > 0))
+          || p.affixes.some((a) => sentence.stems.has(a.stem) && halfOf(scope, a.clause)));
+      });
+      if (flips.length) {
+        const same = match.best.stems.size === sentence.stems.size
+          && [...sentence.stems].every((s) => match.best.stems.has(s));
+        (same ? out.flipped : out.dropped).push(quote);
+      }
+
+      // A hedge trigger in the best match, or in a neighbour that carries half
+      // the claim (a split), keeps it; "Staff can reset it" next door does
+      // not. Another equivalent keeps it only when that sentence has more of
+      // them than the original did, so "may fail if X" → "fails if X" fires.
+      if (hedges.length && !match.close.map(claimProfile).some((p) => p.hedge || p.hedgeLike > own.hedgeLike)) out.hedges.push(quote);
+
+      // Each approximated figure must stay qualified. A figure that changed is
+      // number-missing's to report, not this check's.
+      const exact = figures.filter((f) => (has(stem(f)) || has(f)) && !profiles.some((p) => p.qualified.has(f)));
+      if (exact.length) out.approximations.push(quote);
+    }
+    return out;
   }
 
   /**
@@ -425,11 +1287,11 @@ const AIDetectorValidate = (() => {
     // ── URLs, compared with AI tracking parameters stripped from both sides. ──
     const origUrls = [
       ...extractAll(URL, origProse),
-      ...extractAll(MD_LINK_TARGET, origProse),
+      ...markdownTargets(origProse).map(([start, end]) => origProse.slice(start, end)),
     ].map(normalizeUrl);
     const newUrls = [
       ...extractAll(URL, newProse),
-      ...extractAll(MD_LINK_TARGET, newProse),
+      ...markdownTargets(newProse).map(([start, end]) => newProse.slice(start, end)),
     ].map(normalizeUrl);
     const lostUrls = missingFrom(origUrls, newUrls);
     if (lostUrls.length) {
@@ -477,6 +1339,45 @@ const AIDetectorValidate = (() => {
     const maxShrink = options.maxShrinkRatio == null ? 0.4 : options.maxShrinkRatio;
     if (origWords > 0 && newWords / origWords < 1 - maxShrink) {
       warn('large-shrink', `Rewrite dropped ${Math.round((1 - newWords / origWords) * 100)}% of the words (${origWords} → ${newWords}). Check for lost content.`);
+    }
+
+    // ── Claim polarity and certainty, per aligned sentence. ──
+    const claims = claimInvariants(original, rewritten);
+    if (claims.reversed.length) {
+      warn('roles-reversed', `Possible subject and object reversal. Check who did what in the source: ${quoteSample(claims.reversed)}.`);
+    }
+    if (claims.swapped.length) {
+      warn('figures-swapped', `Two figures appear to have traded places. Check the source: ${quoteSample(claims.swapped)}.`);
+    }
+    if (claims.droppedConditions.length) {
+      warn('condition-dropped', `A result now appears without its original condition. Check the source: ${quoteSample(claims.droppedConditions)}.`);
+    }
+    if (claims.reversedConditions.length) {
+      warn('condition-reversed', `Check whether the condition now has the opposite meaning: ${sample(claims.reversedConditions, 3)}.`);
+    }
+    if (claims.endorsements.length) {
+      warn('endorsement-added', `The rewrite adds a possible endorsement. Check for supporting evidence: ${quoteSample(claims.endorsements)}.`);
+    }
+    if (claims.speakers.length) {
+      warn('attribution-changed', `Check who made the claim: ${sample(claims.speakers, 3)}.`);
+    }
+    if (claims.units.length) {
+      warn('unit-changed', `A figure kept its digits but changed units or scale: ${sample(claims.units, 3)}.`);
+    }
+    if (claims.limits.length) {
+      warn('limit-changed', `Check the changed numeric bound: ${sample(claims.limits, 3)}.`);
+    }
+    if (claims.flipped.length) {
+      warn('negation-flipped', `Possible reversed claim: the matching rewritten sentence uses the same content words with no negation over them: ${quoteSample(claims.flipped)}. Verify against the source; a bound such as "at most" or an antonym can be correct.`);
+    }
+    if (claims.dropped.length) {
+      warn('negation-dropped', `Possible reversed claim: no negation or negative equivalent covers the negated words in the matching rewritten text: ${quoteSample(claims.dropped)}. Verify against the source; an antonym such as "remember" for "don't forget" is correct.`);
+    }
+    if (claims.hedges.length) {
+      warn('hedge-dropped', `Possible certainty change: no hedge is left in the matching rewritten text: ${quoteSample(claims.hedges)}. Verify against the source; cutting a stacked hedge or a permission "may" is fine.`);
+    }
+    if (claims.approximations.length) {
+      warn('approximation-dropped', `Possible precision change: an approximate figure has no qualifier in the matching rewritten text: ${quoteSample(claims.approximations)}. Verify against the source.`);
     }
 
     // Keep mechanical preservation independent of the residual policy.
@@ -529,6 +1430,158 @@ const AIDetectorValidate = (() => {
     };
   }
 
+  // CommonMark HTML blocks that end at a marker line rather than a blank line.
+  // These are CommonMark's end conditions, not an HTML tokenizer: a comment
+  // block (type 2) ends only at a line containing `-->`. A browser also closes
+  // a comment at `--!>`, but a CommonMark renderer keeps the block open past
+  // it, so this list does too.
+  const HTML_MARK_ENDS = [
+    [/^ {0,3}<(?:script|pre|style|textarea)(?:[\s>]|$)/i, /<\/(?:script|pre|style|textarea)>/i],
+    [/^ {0,3}<!--/, /-->/],
+    [/^ {0,3}<\?/, /\?>/],
+    [/^ {0,3}<!\[CDATA\[/, /\]\]>/],
+    [/^ {0,3}<![A-Za-z]/, />/],
+  ];
+  // CommonMark's seventh type: a complete tag alone on its line. A tag that is
+  // not complete on its own line stays inline prose, which keeps an autolink
+  // such as `<https://example.com>` from swallowing the paragraph under it.
+  const HTML_TAG_ALONE = /^ {0,3}(?:<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*$/;
+
+  // CommonMark's sixth type: block-level tag names. A line that is one of these,
+  // alone, opens a block even inside a paragraph; every other tag alone on its
+  // line is type 7, which cannot interrupt one.
+  const TYPE6_TAGS = new Set(['address', 'article', 'aside', 'base', 'basefont', 'blockquote', 'body',
+    'caption', 'center', 'col', 'colgroup', 'dd', 'details', 'dialog', 'dir', 'div', 'dl', 'dt',
+    'fieldset', 'figcaption', 'figure', 'footer', 'form', 'frame', 'frameset', 'h1', 'h2', 'h3', 'h4',
+    'h5', 'h6', 'head', 'header', 'hr', 'html', 'iframe', 'legend', 'li', 'link', 'main', 'menu',
+    'menuitem', 'nav', 'noframes', 'ol', 'optgroup', 'option', 'p', 'param', 'search', 'section', 'source',
+    'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'title', 'tr', 'track', 'ul']);
+
+  /** Lowercased name of the first tag on a line, or '' when the line has none. */
+  const tagName = (line) => {
+    const match = line.match(/^ {0,3}<\/?([A-Za-z][A-Za-z0-9-]*)/);
+    return match ? match[1].toLowerCase() : '';
+  };
+
+  // A line that ends its block: an ATX heading, a setext underline, a thematic
+  // break, or a table row. A list item does not end one — its paragraph can
+  // continue on the next line.
+  const ENDS_BLOCK = /^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:=+|-+)[ \t]*$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$|\|)/;
+
+  /**
+   * HTML blocks as [start, end] ranges, so a re-indent inside one is protected
+   * the way a re-indent inside a fence already is. Fenced and indented code win
+   * over a block: a `<` line inside them is code, not HTML.
+   *
+   * A type-7 block (a complete tag alone on its line) cannot interrupt a
+   * paragraph in CommonMark: `<br>` on its own line inside a paragraph is
+   * inline HTML, and reading it as a block start would protect the rest of the
+   * paragraph. Types 1-6 still interrupt: the marker types, and the block-level
+   * tag names of type 6 (`<div>`, `<table>` and the rest).
+   */
+  function htmlBlocks(text, fences, blocks) {
+    const lines = text.split('\n');
+    const starts = [];
+    let at = 0;
+    for (const line of lines) { starts.push(at); at += line.length + 1; }
+    const out = [];
+    // Fences and indented blocks arrive sorted, and lines are visited in order,
+    // so one cursor per list keeps this linear on documents full of both.
+    let fi = 0;
+    let bi = 0;
+    // Whether an unfinished paragraph precedes the current line.
+    let paragraphOpen = false;
+    for (let i = 0; i < lines.length; i += 1) {
+      const start = starts[i];
+      while (fi < fences.length && fences[fi][1] <= start) fi += 1;
+      while (bi < blocks.length && blocks[bi].end <= start) bi += 1;
+      const inFence = fi < fences.length && fences[fi][0] <= start;
+      const inCode = bi < blocks.length && blocks[bi].start <= start;
+      if (inFence || inCode) { paragraphOpen = false; continue; }
+      const line = lines[i];
+      if (line.trim() === '') { paragraphOpen = false; continue; }
+      const mark = HTML_MARK_ENDS.find(([open]) => open.test(line));
+      const alone = HTML_TAG_ALONE.test(line);
+      // `<div>`, `<table>` and the rest of type 6 open a block wherever they
+      // stand, paragraph or not; any other tag alone on its line needs a
+      // paragraph boundary first (type 7).
+      const type6 = alone && TYPE6_TAGS.has(tagName(line));
+      if (!mark && !type6 && !(alone && !paragraphOpen)) {
+        paragraphOpen = !ENDS_BLOCK.test(line);
+        continue;
+      }
+      // A block opened inside a list item ends with the item: a non-blank line
+      // indented less than the opener is outside it, so it is not protected.
+      const openIndent = line.length - line.trimStart().length;
+      const outdented = (l) => openIndent > 0 && l.trim() !== ''
+        && l.length - l.trimStart().length < openIndent;
+      let end = lines.length - 1;
+      if (mark) {
+        let j = i;
+        // Outdent is checked before the closer: a closer on a line outside the
+        // item belongs to that line, not to this block.
+        while (j < lines.length) {
+          if (j > i && outdented(lines[j])) { j -= 1; break; }
+          if (mark[1].test(lines[j])) break;
+          j += 1;
+        }
+        end = Math.min(j, lines.length - 1);
+      } else {
+        let j = i + 1;
+        while (j < lines.length && lines[j].trim() !== '' && !outdented(lines[j])) j += 1;
+        end = j - 1;
+      }
+      out.push([start, starts[end] + lines[end].length]);
+      i = end;
+      paragraphOpen = false;
+    }
+    return out;
+  }
+
+  /**
+   * Character ranges of the regions a rewrite must leave alone, found with the
+   * extractors validate() compares: YAML frontmatter, fenced code, indented
+   * code blocks, HTML blocks, inline code, blockquotes, tables, URLs and
+   * Markdown link destinations (the targets validate() reports as url-missing).
+   * Returns [{ kind, start, end }] sorted by start; `end` is exclusive and
+   * ranges may overlap. Offsets index the text as given, so normalize CRLF and
+   * a leading BOM first, as validate() does.
+   */
+  function protectedRegions(text) {
+    const regions = [];
+    const add = (kind, start, end) => { if (end > start) regions.push({ kind, start, end }); };
+    const frontmatter = text.match(YAML_FRONTMATTER);
+    if (frontmatter) add('frontmatter', 0, frontmatter[0].length);
+    const fences = fenceSpans(text);
+    for (const [start, end] of fences) add('fenced-code', start, end);
+    const blocks = indentedBlocks(text);
+    for (const { start, end } of blocks) add('indented-code', start, end);
+    for (const [start, end] of htmlBlocks(text, fences, blocks)) add('html-block', start, end);
+    // Fences are sorted and inline matches arrive in order, so one cursor
+    // keeps this linear on documents with many of both.
+    let f = 0;
+    for (const m of text.matchAll(INLINE_CODE)) {
+      while (f < fences.length && fences[f][1] <= m.index) f += 1;
+      if (!(f < fences.length && m.index >= fences[f][0])) add('inline-code', m.index, m.index + m[0].length);
+    }
+    // maskCode keeps offsets, so matches on it index the original text.
+    const prose = maskCode(text);
+    for (const m of prose.matchAll(BLOCKQUOTE_BLOCK)) add('blockquote', m.index, m.index + m[0].length);
+    const lines = prose.split('\n');
+    const lineStarts = [];
+    let offset = 0;
+    for (const line of lines) {
+      lineStarts.push(offset);
+      offset += line.length + 1;
+    }
+    for (const [first, last] of tableLineRanges(lines)) {
+      add('table', lineStarts[first], lineStarts[last] + lines[last].length);
+    }
+    for (const m of prose.matchAll(URL)) add('url', m.index, m.index + m[0].length);
+    for (const [start, end] of markdownTargets(prose)) add('link-target', start, end);
+    return regions.sort((a, b) => a.start - b.start || a.end - b.end);
+  }
+
   /** Human-readable one-liner per finding, for CLI and skill output. */
   function formatResult(result) {
     const lines = [];
@@ -543,7 +1596,7 @@ const AIDetectorValidate = (() => {
     return lines.join('\n');
   }
 
-  return { validate, formatResult, maskCode, extractIndentedBlocks };
+  return { validate, formatResult, maskCode, extractIndentedBlocks, protectedRegions };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

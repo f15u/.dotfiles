@@ -1,6 +1,6 @@
 # AI skills
 
-Skills vendored in repo, laid out as the `skills` CLI expects (project scope). Nix links `.agents/skills` to `~/.agents/skills` and `~/.config/opencode/skills`, `.claude/skills` to `~/.claude/skills`, as out-of-store symlinks. Edits are live at once; no switch needed. Never write via the `~` paths.
+Skills vendored in repo, laid out as the `skills` CLI expects (project scope). Nix links `.agents/skills` to `~/.agents/skills`, `.claude/skills` to `~/.claude/skills`, as out-of-store symlinks. Edits are live at once; no switch needed. Never write via the `~` paths.
 
 ## Layout
 
@@ -10,7 +10,7 @@ Skills vendored in repo, laid out as the `skills` CLI expects (project scope). N
 
 ## Add Skill
 
-Agent: do this, no ask user. Run from `~/.dotfiles/module/ai-skills`.
+Agent: do this, no ask user. Run from `~/.dotfiles/modules/features/ai-skills`.
 
 1. `pnpm dlx skills add <owner/repo> --skill <name> -a claude-code -a universal --yes`
 2. Check no `node_modules` in `.agents/skills/<name>`.

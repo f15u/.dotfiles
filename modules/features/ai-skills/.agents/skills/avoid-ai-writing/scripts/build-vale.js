@@ -64,6 +64,9 @@ const EXISTENCE_RULES = [
   { file: 'NegationChain', type: 'negation-chain', severity: 'high' },
   { file: 'NegativeParallelism', type: 'negative-parallelism', severity: 'high' },
   { file: 'DevBlogBoilerplate', type: 'dev-blog-boilerplate', severity: 'medium' },
+  { file: 'TradeoffFreePromise', type: 'tradeoff-free-promise', severity: 'medium' },
+  { file: 'LessMoreReframe', type: 'less-more-reframe', severity: 'medium' },
+  { file: 'TrailingSignificanceParticiple', type: 'trailing-significance-participle', severity: 'medium' },
   { file: 'FormulaicOpeners', type: 'formulaic-opener', severity: 'high' },
   { file: 'SpeculativeOpeners', type: 'speculative-opener', severity: 'high' },
   { file: 'LaunchIntros', type: 'launch-intro', severity: 'high' },
@@ -81,7 +84,7 @@ const STATUS = {
   'tier2': ['approximation', 'Vale has no per-paragraph distinct-word count. Shipped as `Tier2Vocabulary` at suggestion level, which fires on one word where the detector needs two in a paragraph.'],
   'tier3': ['approximation', 'The detector threshold is max(3, 3% of words). Shipped as `overuse/*` occurrence rules with a fixed max of 2 per document.'],
   'tier3-phrase': ['approximation', 'Density-gated at two uses. Shipped as `boilerplate/*` occurrence rules with max 1 per document.'],
-  'negative-parallelism': ['approximation', 'Reveal frames only. A contrast frame counts only when another frame starts within two sentences in the same paragraph, which Vale cannot check.'],
+  'negative-parallelism': ['approximation', 'Reveal frames only. A contrast frame or a minimizer counts only when another frame starts within two sentences in the same paragraph (or, for minimizers, when the text holds two or more), which Vale cannot check.'],
   'unnecessary-hyphenation': ['approximation', 'The detector masks file paths, package names and code identifiers before matching; Vale does not. Computed fixes are not carried.'],
   'confidence-calibration': ['approximation', 'The detector reports each phrase once three or more stack in one text. Shipped as `ConfidenceStacking`, an occurrence rule with the same threshold that gives one alert per file.'],
   'tier3-phrase-cluster': ['unsupported', 'Cluster count over distinct boilerplate phrases.'],
@@ -92,6 +95,7 @@ const STATUS = {
   'title-case-header': ['unsupported', 'Context-mode dependent.'],
   'hashtag-stuff': ['unsupported', 'Count-based.'],
   'smart-punct-signature': ['unsupported', 'Multi-signal composite, style-only.'],
+  'hard-wrap-artifact': ['unsupported', 'Line-run scan over wrapped prose, gated on a destination option Vale does not expose.'],
   'low-ttr': ['unsupported', 'Stylometric.'],
   'punct-distribution': ['unsupported', 'Stylometric.'],
   'fnword-trigram-entropy': ['unsupported', 'Stylometric.'],
@@ -307,7 +311,7 @@ function build() {
     vale_version: '>=3.24.0',
     license_files: ['LICENSE'],
   }, null, 2) + '\n';
-  files['LICENSE'] = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
+  files['LICENSE'] = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8').replace(/\r\n/g, '\n');
 
   // Manifest: one entry per detector type. The README counts come from here.
   const rulesOf = (type) => coverage.filter((c) => c.type === type).map((c) => c.rule);
@@ -436,7 +440,7 @@ function main() {
     let diff = 0;
     for (const [name, content] of Object.entries(files)) {
       const p = path.join(OUT, name);
-      if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== content) { console.error(`stale: vale/${STYLE}/${name}`); diff++; }
+      if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n') !== content.replace(/\r\n/g, '\n')) { console.error(`stale: vale/${STYLE}/${name}`); diff++; }
     }
     // A rule the generator no longer emits would still load in Vale, so leftovers fail too.
     (function walk(dir, rel) {
