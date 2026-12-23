@@ -11,10 +11,10 @@ Switch: `sudo nixos-rebuild switch --flake .` (pc), `darwin-rebuild switch --fla
 
 ## Devbox: one-time manual steps
 
-1. Order netcup VPS Lite 3 G12.5s. Keep it always on (billed when off).
+1. Order netcup VPS Lite 2 G12.5s. Keep it always on (billed when off).
 2. Put your SSH public key(s) in `modules/hosts/devbox/authorized_keys` (build fails while empty).
 3. Tailscale admin: add `tag:server` to `tagOwners`; create a reusable auth key tagged `tag:server`; disable key expiry for tagged nodes.
-4. 1Password: vault `devbox` with items `tailscale` (field `auth-key`), `claude` (field `token`), `github` (field `token`, fine-grained PAT per repo). Create a service account with read-only access to that vault only.
+4. 1Password: vault `devbox` with items `tailscale`, `claude`, `github` (fine-grained PAT per repo), each with the value in the `password` field. Create a service account with read-only access to that vault only.
 5. Save the service-account token to a local file `opnix-token`.
 6. Boot a stock Linux rescue/ISO on the VPS (or upload `nix build .#nixosConfigurations.installer.config.system.build.isoImage` via SCP panel: Media > DVD Drive). Check the disk with `lsblk`; if not `/dev/vda`, edit `disko` in `modules/hosts/devbox/default.nix`.
 7. Install:

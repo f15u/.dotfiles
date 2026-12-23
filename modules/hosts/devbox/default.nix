@@ -98,17 +98,17 @@ in {
           enable = true;
           secrets = {
             tailscaleAuthKey = {
-              reference = "op://devbox/tailscale/auth-key";
+              reference = "op://devbox/tailscale/password";
               path = "${secretsDir}/tailscale-auth-key";
             };
             claudeToken = {
-              reference = "op://devbox/claude/token";
+              reference = "op://devbox/claude/password";
               path = "${secretsDir}/claude-token";
               owner = "f15u";
               mode = "0400";
             };
             githubToken = {
-              reference = "op://devbox/github/token";
+              reference = "op://devbox/github/password";
               path = "${secretsDir}/github-token";
               owner = "f15u";
               mode = "0400";
