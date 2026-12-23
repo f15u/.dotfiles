@@ -19,8 +19,9 @@ Switch: `sudo nixos-rebuild switch --flake .` (pc), `darwin-rebuild switch --fla
 6. Boot a stock Linux rescue/ISO on the VPS (or upload `nix build .#nixosConfigurations.installer.config.system.build.isoImage` via SCP panel: Media > DVD Drive). Check the disk with `lsblk`; if not `/dev/vda`, edit `disko` in `modules/hosts/devbox/default.nix`.
 7. Install:
    ```
-   mkdir -p extra/etc/systemd/network && cp opnix-token extra/etc/opnix-token && chmod 600 extra/etc/opnix-token
-   cp 10-eth0.network extra/etc/systemd/network/
+   umask 022   # directories created here become /etc and /etc/systemd on the server; 0700 breaks networkd
+   install -D -m 0600 opnix-token extra/etc/opnix-token
+   install -D -m 0644 10-eth0.network extra/etc/systemd/network/10-eth0.network
    nix run github:nix-community/nixos-anywhere -- --flake .#devbox --extra-files extra root@<public-ip>
    ```
 8. After reboot the node joins the tailnet as `devbox`. SSH on the public IP is closed; recovery is the netcup console or rescue mode.
