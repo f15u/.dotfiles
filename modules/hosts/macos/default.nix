@@ -43,6 +43,10 @@ in {
             home.username = "f15u";
             home.homeDirectory = "/Users/f15u";
             home.stateVersion = "25.05";
+
+            # stateVersion < 25.11 defaults to symlinked apps, which Spotlight and Launchpad skip
+            targets.darwin.linkApps.enable = false;
+            targets.darwin.copyApps.enable = true;
           }
           homeModules.git
           homeModules.ghostty
