@@ -31,11 +31,32 @@ Later updates: `nix flake update && nix run .#deploy` (runs `test`, then `switch
 When `claude` on devbox reports the sign-in expired:
 
 1. On any machine: `claude setup-token`, copy the token.
-2. Update the 1Password item `claude` field `token`.
+2. Paste it into the password field of the 1Password item `claude` (vault `devbox`).
 3. `nix run .#deploy` (opnix rewrites the secret; new shells pick it up).
 
-## Clients
+## macOS: fresh machine
 
-- 1Password: enable the SSH agent (Settings > Developer) on pc and macos.
-- macOS: import the GPG secret key `163CB59F72D44DD0`, or signed commits fail.
-- Connect: `herdr --remote ssh://f15u@devbox`.
+1. Install Determinate Nix (the config requires it):
+   ```
+   curl -fsSL https://install.determinate.systems/nix | sh -s -- install
+   ```
+   Open a new terminal afterwards.
+2. Clone into `~/.dotfiles` (the config expects this exact path). A fresh Mac prompts to install the Command Line Tools for `git`; accept.
+   ```
+   git clone -b remove-workflow https://github.com/f15u/.dotfiles.git ~/.dotfiles
+   cd ~/.dotfiles
+   ```
+3. First switch (bootstraps `darwin-rebuild`):
+   ```
+   sudo nix run nix-darwin/master#darwin-rebuild -- switch --flake .#macos
+   ```
+   If it stops with "Unexpected files in /etc", rename each listed file, e.g. `sudo mv /etc/zshrc /etc/zshrc.before-nix-darwin`, then rerun.
+4. Open a new terminal. From now on: `sudo darwin-rebuild switch --flake ~/.dotfiles` (the hostname is `macos` after step 3).
+5. Sign in to 1Password, enable the SSH agent (Settings > Developer). If the 1Password app from nixpkgs does not integrate with the browser or SSH agent, install it from 1password.com instead.
+6. Import the GPG secret key `163CB59F72D44DD0`, or signed commits fail.
+7. Connect to the server: `herdr --remote ssh://f15u@devbox` (needs Tailscale signed in: open the Tailscale app or run `tailscale up`).
+
+## PC
+
+- Enable the 1Password SSH agent (Settings > Developer).
+- Switch safely: `sudo nixos-rebuild boot --flake ~/.dotfiles`, then reboot. The previous generation stays in the boot menu. The hostname changes from `nixos` to `pc`.
