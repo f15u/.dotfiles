@@ -38,6 +38,8 @@ in {
         networking.useDHCP = false;
         networking.useNetworkd = true;
 
+        services.qemuGuest.enable = true;
+
         # Hybrid BIOS and EFI layout (disko's cloud-VM example). Check the disk
         # name with `lsblk` on the rented machine before installing.
         disko.devices.disk.main = {
@@ -118,10 +120,6 @@ in {
 
         services.tailscale = {
           authKeyFile = "${secretsDir}/tailscale-auth-key";
-          authKeyParameters = {
-            ephemeral = false;
-            preauthorized = true;
-          };
           extraUpFlags = ["--advertise-tags=tag:server"];
         };
 
