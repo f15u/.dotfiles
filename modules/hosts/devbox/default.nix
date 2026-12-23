@@ -32,6 +32,12 @@ in {
 
         networking.hostName = "devbox";
 
+        # Addresses are not committed: /etc/systemd/network/10-eth0.network is
+        # delivered at install time (see README) and survives deploys.
+        networking.usePredictableInterfaceNames = false;
+        networking.useDHCP = false;
+        networking.useNetworkd = true;
+
         # Hybrid BIOS and EFI layout (disko's cloud-VM example). Check the disk
         # name with `lsblk` on the rented machine before installing.
         disko.devices.disk.main = {
