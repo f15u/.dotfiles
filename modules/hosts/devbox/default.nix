@@ -148,6 +148,9 @@ in {
             home.homeDirectory = "/home/f15u";
             home.stateVersion = "26.11";
 
+            # no 1Password app on the server to sign with
+            programs.git.signing.signByDefault = pkgs.lib.mkForce false;
+
             programs.zsh.initContent = ''
               export CLAUDE_CODE_OAUTH_TOKEN="$(<${secretsDir}/claude-token)"
               export GH_TOKEN="$(<${secretsDir}/github-token)"
