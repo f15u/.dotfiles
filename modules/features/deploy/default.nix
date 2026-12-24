@@ -15,7 +15,7 @@
           target="root@$host"
 
           run() {
-            nixos-rebuild "$1" --flake "$flake#$host" --build-host "$target" --target-host "$target"
+            nixos-rebuild "$1" --no-reexec --flake "$flake#$host" --build-host "$target" --target-host "$target"
           }
 
           ssh "f15u@$host" 'git -C ~/.dotfiles pull --ff-only'
