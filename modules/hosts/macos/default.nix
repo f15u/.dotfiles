@@ -18,6 +18,8 @@ in {
           inputs.nur.overlays.default
         ];
 
+        services.tailscale.extraSetFlags = ["--ssh"];
+
         networking.hostName = "macos";
         networking.localHostName = "macos";
 
