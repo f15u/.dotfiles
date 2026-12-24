@@ -10,6 +10,15 @@
     };
 
     environment.etc = {
+      "xdg/autostart/1password.desktop".text = ''
+        [Desktop Entry]
+        Type=Application
+        Name=1Password
+        Exec=1password --silent
+        Icon=1password
+        X-GNOME-Autostart-enabled=true
+      '';
+
       "1password/custom_allowed_browsers" = {
         text = ''
           librewolf
