@@ -17,6 +17,7 @@ in {
       nixosModules.user
       nixosModules.tailscale
       nixosModules.ssh-server
+      nixosModules.hardening
       nixosModules.claude
       nixosModules.herdr-server
       ({
