@@ -33,6 +33,7 @@ in {
           "--accept-dns=false"
         ];
 
+        networking.search = ["tail1f4295.ts.net"];
         networking.firewall.trustedInterfaces = ["tailscale0"];
 
         nixpkgs.overlays = [

@@ -17,6 +17,8 @@
           };
         };
 
+        conditional.mapping."ts.net" = "100.100.100.100";
+
         blocking = {
           blackLists = {
             ads = [
