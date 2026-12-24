@@ -116,6 +116,12 @@ in {
               owner = "f15u";
               mode = "0400";
             };
+            gitSigningKey = {
+              reference = "op://devbox/git-signing/private key?ssh-format=openssh";
+              path = "${secretsDir}/git-signing-key";
+              owner = "f15u";
+              mode = "0400";
+            };
             githubToken = {
               reference = "op://devbox/github/password";
               path = "${secretsDir}/github-token";
@@ -155,8 +161,11 @@ in {
             home.homeDirectory = "/home/f15u";
             home.stateVersion = "26.11";
 
-            # no 1Password app on the server to sign with
-            programs.git.signing.signByDefault = pkgs.lib.mkForce false;
+            # no 1Password app on the server, so sign with a devbox-only key from opnix
+            programs.git.signing = {
+              key = pkgs.lib.mkForce "${secretsDir}/git-signing-key";
+              signer = pkgs.lib.mkForce "${pkgs.openssh}/bin/ssh-keygen";
+            };
 
             programs.zsh.initContent = ''
               export CLAUDE_CODE_OAUTH_TOKEN="$(<${secretsDir}/claude-token)"
