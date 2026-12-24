@@ -26,7 +26,7 @@ Switch: `sudo nixos-rebuild switch --flake .` (pc), `darwin-rebuild switch --fla
    ```
 8. After reboot the node joins the tailnet as `devbox`. SSH on the public IP is closed; recovery is the netcup console or rescue mode.
 
-Later updates: `nix flake update && nix run .#deploy` (runs `test`, then `switch`).
+Later updates: `nix flake update`, commit and push to `main`, then `nix run .#deploy`. It first runs `git pull --ff-only` in the server's `~/.dotfiles` (needed for the ai-skills, Claude settings and herdr config links), then `nixos-rebuild test`, then `switch`. Push before deploying: the server pulls from GitHub.
 
 ## Renew the Claude token
 
