@@ -1,5 +1,6 @@
-{
-  flake.modules.homeManager.vscodium = { pkgs, lib, ... }:
+let
+  controlPort = "18741";
+  mk = pkgs:
   let
     isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
     productJson =
@@ -8,7 +9,6 @@
       else "lib/vscode/resources/app/product.json";
     # Eclipse list wrongly flags the genuine TypeScriptTeam.native-preview (EclipseFdn/publish-extensions#1133).
     # Serve a pinned copy without that ID; every other entry stays enforced.
-    controlPort = "18741";
     controlList = pkgs.runCommand "extension-control" { nativeBuildInputs = [ pkgs.jq ]; } ''
       mkdir $out
       jq '.malicious -= ["typescriptteam.native-preview"]' ${pkgs.fetchurl {
@@ -16,6 +16,28 @@
         hash = "sha256-YxHf0kOgwtXNWTGyexOIoQwMq/lMfUdq1QpOOhKY4Dg=";
       }} > $out/extensions.json
     '';
+  in
+  {
+    inherit controlList;
+    package = pkgs.vscodium.overrideAttrs (old: {
+      nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.jq ];
+      postInstall = (old.postInstall or "") + ''
+        p=$out/${productJson}
+        jq '.extensionsGallery.controlUrl = "http://127.0.0.1:${controlPort}/extensions.json"' "$p" > "$p.tmp" && mv "$p.tmp" "$p"
+      '';
+    });
+  };
+in
+{
+  # On darwin the app is installed by the nix-darwin module (read-only /Applications/Nix Apps), not here.
+  flake.modules.darwin.vscodium = { pkgs, ... }: {
+    environment.systemPackages = [ (mk pkgs).package ];
+  };
+
+  flake.modules.homeManager.vscodium = { pkgs, lib, ... }:
+  let
+    isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+    inherit (mk pkgs) controlList package;
   in
   {
     systemd.user.services.vscodium-extension-control = lib.mkIf (!isDarwin) {
@@ -44,13 +66,7 @@
       enable = true;
       mutableExtensionsDir = false;
 
-      package = pkgs.vscodium.overrideAttrs (old: {
-        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.jq ];
-        postInstall = (old.postInstall or "") + ''
-          p=$out/${productJson}
-          jq '.extensionsGallery.controlUrl = "http://127.0.0.1:${controlPort}/extensions.json"' "$p" > "$p.tmp" && mv "$p.tmp" "$p"
-        '';
-      });
+      package = if isDarwin then null else package;
 
       profiles.default = {
         userSettings = {

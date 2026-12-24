@@ -11,6 +11,8 @@ in {
       darwinModules.tailscale
       darwinModules."1password"
       darwinModules.librewolf
+      darwinModules.ghostty
+      darwinModules.vscodium
       {
         nixpkgs.hostPlatform = "aarch64-darwin";
         nixpkgs.overlays = [
@@ -46,9 +48,10 @@ in {
             home.homeDirectory = "/Users/f15u";
             home.stateVersion = "25.05";
 
-            # stateVersion < 25.11 defaults to symlinked apps, which Spotlight and Launchpad skip
+            # GUI apps are installed only through nix-darwin (read-only /Applications/Nix Apps),
+            # so no updater can replace them; an app placed in home.packages is not installed.
             targets.darwin.linkApps.enable = false;
-            targets.darwin.copyApps.enable = true;
+            targets.darwin.copyApps.enable = false;
           }
           homeModules.git
           homeModules.ghostty

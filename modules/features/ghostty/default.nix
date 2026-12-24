@@ -1,4 +1,9 @@
 {
+  # On darwin the app is installed by the nix-darwin module (read-only /Applications/Nix Apps), not here.
+  flake.modules.darwin.ghostty = {pkgs, ...}: {
+    environment.systemPackages = [pkgs.ghostty-bin];
+  };
+
   flake.modules.homeManager.ghostty = {
     pkgs,
     lib,
@@ -8,7 +13,7 @@
       enable = true;
       package =
         if pkgs.stdenv.hostPlatform.isDarwin
-        then pkgs.ghostty-bin
+        then null
         else pkgs.ghostty;
 
       settings = {
