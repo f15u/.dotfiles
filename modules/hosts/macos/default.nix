@@ -59,6 +59,9 @@ in {
           homeModules.helix
           homeModules.lazygit
           homeModules.fonts
+          homeModules.claude
+          homeModules.caveman
+          homeModules.ai-skills
           homeModules.ghostty
           homeModules.herdr
           homeModules.ssh-client
