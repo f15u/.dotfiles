@@ -95,6 +95,12 @@ in {
         # never get a path to root.
         services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
 
+        # A Nix trusted user can run root code through the daemon (post-build-hook),
+        # and root reads /etc/opnix-token. Agents run as f15u, so f15u must not be
+        # trusted, and wheel gives nothing here (the account has no password).
+        nix.settings.trusted-users = lib.mkForce ["root"];
+        users.users.f15u.extraGroups = lib.mkForce [];
+
         networking.firewall.interfaces.tailscale0.allowedTCPPorts = [22];
 
         services.onepassword-secrets = {
