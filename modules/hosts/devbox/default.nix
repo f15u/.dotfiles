@@ -82,7 +82,7 @@ in {
         };
 
         users.users.root.openssh.authorizedKeys.keyFiles = [./authorized_keys];
-        users.users.f15u.openssh.authorizedKeys.keyFiles = [./authorized_keys];
+        users.users.f15u.openssh.authorizedKeys.keyFiles = [./authorized_keys ./authorized_keys_mobile];
 
         assertions = [
           {
