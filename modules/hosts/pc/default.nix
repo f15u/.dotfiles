@@ -29,7 +29,7 @@ in {
         nixpkgs.hostPlatform = "x86_64-linux";
 
         services.tailscale.extraSetFlags = [
-          "--ssh=false"
+          "--ssh"
           "--accept-dns=false"
         ];
 
