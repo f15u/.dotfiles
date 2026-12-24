@@ -178,6 +178,20 @@ in {
           homeModules.lazygit
           homeModules.herdr-server
           homeModules.claude
+          homeModules.claude-first-run
+          {
+            claude.trustedDirs = [
+              "/home/f15u/.dotfiles"
+              "/home/f15u/.herdr/worktrees/.dotfiles/remove-workflow"
+              "/home/f15u/.herdr/worktrees/.dotfiles/effect-cinnamon"
+              "/home/f15u/Project/audio-library"
+              "/home/f15u/.herdr/worktrees/audio-library/grill-poc"
+              "/home/f15u/Project/f15u.dev"
+              "/home/f15u/.herdr/worktrees/f15u.dev/jj"
+              "/home/f15u/OpenSource/cinnamon-ts"
+              "/home/f15u/.herdr/worktrees/cinnamon-ts/setup-project"
+            ];
+          }
           homeModules.caveman
           homeModules.ai-skills
           homeModules.nix
