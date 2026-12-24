@@ -54,6 +54,11 @@ in {
             targets.darwin.copyApps.enable = false;
           }
           homeModules.git
+          homeModules.zsh
+          homeModules.direnv
+          homeModules.helix
+          homeModules.lazygit
+          homeModules.fonts
           homeModules.ghostty
           homeModules.herdr
           homeModules.ssh-client
