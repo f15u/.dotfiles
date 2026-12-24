@@ -149,7 +149,11 @@ in {
         home-manager.extraSpecialArgs = {inherit inputs;};
 
         home-manager.users.f15u.imports = [
-          ({pkgs, ...}: let
+          ({
+            pkgs,
+            config,
+            ...
+          }: let
             askpass = pkgs.writeShellScript "github-askpass" ''
               case "$1" in
                 Username*) echo x-access-token ;;
@@ -166,6 +170,9 @@ in {
               key = pkgs.lib.mkForce "${secretsDir}/git-signing-key";
               signer = pkgs.lib.mkForce "${pkgs.openssh}/bin/ssh-keygen";
             };
+
+            # trust only this host's key so other hosts never accept devbox signatures
+            home.file.".ssh/allowed_signers".text = pkgs.lib.mkForce "${config.programs.git.settings.user.email} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICm8jSJ/ffCn7guWzERAI8J1TTMwpVkiN63tl3ZC/ojl\n";
 
             programs.zsh.initContent = ''
               export CLAUDE_CODE_OAUTH_TOKEN="$(<${secretsDir}/claude-token)"
