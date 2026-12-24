@@ -66,7 +66,6 @@ in {
           homeModules.fonts
           homeModules.ssh-client
           homeModules.ghostty
-          homeModules.spotifast
           homeModules.power
         ];
       }
