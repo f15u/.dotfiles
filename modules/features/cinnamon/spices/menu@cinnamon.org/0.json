@@ -10,8 +10,8 @@
             "type": "page",
             "title": "Content",
             "sections": [
-                "content-places",
-                "content-content"
+                "content-content",
+                "content-places"
             ]
         },
         "appearance": {
@@ -73,7 +73,19 @@
                 "menu-label"
             ]
         },
+        "content-content": {
+            "type": "section",
+            "title": "Content",
+            "keys": [
+                "show-sidebar",
+                "show-avatar",
+                "show-favorites",
+                "show-recents",
+                "menu-editor-button"
+            ]
+        },
         "content-places": {
+            "dependency": "show-sidebar",
             "type": "section",
             "title": "Places",
             "keys": [
@@ -85,17 +97,6 @@
                 "show-pictures",
                 "show-videos",
                 "show-bookmarks"
-            ]
-        },
-        "content-content": {
-            "type": "section",
-            "title": "Content",
-            "keys": [
-                "show-sidebar",
-                "show-avatar",
-                "show-favorites",
-                "show-recents",
-                "menu-editor-button"
             ]
         }
     },
@@ -170,6 +171,7 @@
         "value": true
     },
     "show-avatar": {
+        "dependency": "show-sidebar",
         "type": "switch",
         "default": true,
         "description": "Avatar",
@@ -255,6 +257,7 @@
         "value": 24
     },
     "sidebar-max-width": {
+        "dependency": "show-sidebar",
         "type": "spinbutton",
         "default": 180,
         "min": 130,
@@ -340,5 +343,5 @@
         "description": "Restore the menu to its original size",
         "callback": "_reset_menu_size"
     },
-    "__md5__": "d547bd350e46f51e2857281904144c9b"
+    "__md5__": "238425086ad940fd3c2a69d61ffe618c"
 }

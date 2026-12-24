@@ -7,7 +7,7 @@
         "type": "switch",
         "default": true,
         "description": "Control Players",
-        "value": true
+        "value": false
     },
     "extendedPlayerControl": {
         "type": "switch",
@@ -28,7 +28,7 @@
         "description": "Always show input switch",
         "tooltip": "Always show the 'Mute input' switch in the context menu.",
         "default": false,
-        "value": false
+        "value": true
     },
     "_knownPlayers": {
         "type": "generic",
@@ -42,7 +42,8 @@
             "vlc",
             "rhythmbox",
             "spotify",
-            "fastpotify"
+            "fastpotify",
+            "spotifast"
         ]
     },
     "section2": {
@@ -109,7 +110,7 @@
         "type": "switch",
         "description": "Hide system tray icons for compatible players",
         "default": true,
-        "value": true
+        "value": false
     },
     "section3": {
         "type": "section",
@@ -125,13 +126,13 @@
         "type": "switch",
         "default": false,
         "description": "Show player in tooltip",
-        "value": false
+        "value": true
     },
     "tooltipShowArtistTitle": {
         "type": "switch",
         "default": false,
         "description": "Show song artist and title in tooltip",
-        "value": false
+        "value": true
     },
     "__md5__": "ceea7709f6c96376c9f83b9b8ddce0b5"
 }
