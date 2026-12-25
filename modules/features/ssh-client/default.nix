@@ -26,7 +26,6 @@
             User = "f15u";
             ProxyCommand = "tailscale nc %h %p";
             IdentityFile = "~/.ssh/devbox.pub";
-            IdentitiesOnly = "yes";
           };
         };
       };
