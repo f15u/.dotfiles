@@ -33,8 +33,9 @@ in
   flake.modules.darwin.vscodium = { pkgs, ... }: {
     environment.systemPackages = [ (mk pkgs).package ];
 
-    # The product.json patch invalidates the bundle seal ("damaged"); re-seal ad hoc after each app sync.
+    # The product.json patch invalidates the bundle seal ("damaged"); re-seal ad hoc after each app sync and drop the quarantine flag Gatekeeper rejects ad hoc signatures under.
     system.activationScripts.postActivation.text = ''
+      /usr/bin/xattr -dr com.apple.quarantine "/Applications/Nix Apps/VSCodium.app" || true
       /usr/bin/codesign --force --deep --sign - --preserve-metadata=entitlements "/Applications/Nix Apps/VSCodium.app"
     '';
   };
