@@ -81,8 +81,8 @@ in {
           efiInstallAsRemovable = true;
         };
 
-        users.users.root.openssh.authorizedKeys.keyFiles = [./authorized_keys];
-        users.users.f15u.openssh.authorizedKeys.keyFiles = [./authorized_keys ./authorized_keys_mobile];
+        users.users.root.openssh.authorizedKeys.keyFiles = [./authorized_keys ../macos/ssh.pub ../pc/ssh.pub];
+        users.users.f15u.openssh.authorizedKeys.keyFiles = [./authorized_keys ../macos/ssh.pub ../pc/ssh.pub ./authorized_keys_mobile];
 
         assertions = [
           {

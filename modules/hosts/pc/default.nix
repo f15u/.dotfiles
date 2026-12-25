@@ -66,6 +66,7 @@ in {
           homeModules.nix
           homeModules.fonts
           homeModules.ssh-client
+          {programs.ssh.devboxKey = ./ssh.pub;}
           homeModules.ghostty
           homeModules.power
         ];

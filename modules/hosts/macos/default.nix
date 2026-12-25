@@ -65,6 +65,7 @@ in {
           homeModules.ghostty
           homeModules.herdr
           homeModules.ssh-client
+          {programs.ssh.devboxKey = ./ssh.pub;}
           homeModules.vscodium
           homeModules.librewolf
           homeModules.mutagen
