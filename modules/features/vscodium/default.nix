@@ -32,6 +32,11 @@ in
   # On darwin the app is installed by the nix-darwin module (read-only /Applications/Nix Apps), not here.
   flake.modules.darwin.vscodium = { pkgs, ... }: {
     environment.systemPackages = [ (mk pkgs).package ];
+
+    # The product.json patch invalidates the bundle seal ("damaged"); re-seal ad hoc after each app sync.
+    system.activationScripts.postActivation.text = ''
+      /usr/bin/codesign --force --deep --sign - --preserve-metadata=entitlements "/Applications/Nix Apps/VSCodium.app"
+    '';
   };
 
   flake.modules.homeManager.vscodium = { pkgs, lib, ... }:
