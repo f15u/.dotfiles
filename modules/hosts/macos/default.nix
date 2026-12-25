@@ -65,6 +65,7 @@ in {
           homeModules.ghostty
           homeModules.herdr
           homeModules.ssh-client
+          {programs.ssh.agentKeyItem = "macos";}
           homeModules.vscodium
           homeModules.librewolf
           homeModules.mutagen

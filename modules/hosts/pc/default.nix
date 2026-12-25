@@ -66,6 +66,7 @@ in {
           homeModules.nix
           homeModules.fonts
           homeModules.ssh-client
+          {programs.ssh.agentKeyItem = "pc";}
           homeModules.ghostty
           homeModules.power
         ];
