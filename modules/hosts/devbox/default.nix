@@ -81,13 +81,13 @@ in {
           efiInstallAsRemovable = true;
         };
 
-        users.users.root.openssh.authorizedKeys.keyFiles = [./authorized_keys ../macos/ssh.pub ../pc/ssh.pub];
-        users.users.f15u.openssh.authorizedKeys.keyFiles = [./authorized_keys ../macos/ssh.pub ../pc/ssh.pub ./authorized_keys_mobile];
+        users.users.root.openssh.authorizedKeys.keyFiles = [../macos/ssh.pub ../pc/ssh.pub];
+        users.users.f15u.openssh.authorizedKeys.keyFiles = [../macos/ssh.pub ../pc/ssh.pub ./authorized_keys_mobile];
 
         assertions = [
           {
-            assertion = builtins.readFile ./authorized_keys != "";
-            message = "modules/hosts/devbox/authorized_keys is empty: add your SSH public key, or the machine is unreachable after install.";
+            assertion = builtins.readFile ../macos/ssh.pub != "" && builtins.readFile ../pc/ssh.pub != "";
+            message = "modules/hosts/macos/ssh.pub or modules/hosts/pc/ssh.pub is empty: the machine is unreachable after install.";
           }
         ];
 

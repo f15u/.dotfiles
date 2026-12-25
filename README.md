@@ -12,7 +12,7 @@ Switch: `sudo nixos-rebuild switch --flake .` (pc), `darwin-rebuild switch --fla
 ## Devbox: one-time manual steps
 
 1. Order netcup VPS Lite 2 G12.5s. Keep it always on (billed when off).
-2. Put your SSH public key(s) in `modules/hosts/devbox/authorized_keys` (build fails while empty).
+2. Put each client's SSH public key in `modules/hosts/<host>/ssh.pub` (macos, pc); build fails while empty.
 3. Tailscale admin: add `tag:server` to `tagOwners`; create a reusable auth key tagged `tag:server`; disable key expiry for tagged nodes.
 4. 1Password: vault `devbox` with items `tailscale`, `claude`, `github` (fine-grained PAT per repo), each with the value in the `password` field. Create a service account with read-only access to that vault only.
 5. Save the service-account token to a local file `opnix-token`. Write the netcup network settings (public addresses, gateways, DNS from the SCP Network tab) to `10-eth0.network` (`[Match] Name=eth0`, `[Network] Address=…/22`, `Address=…/64`, `Gateway=…`, `DNS=…`). Neither file is committed: this repo is public.
