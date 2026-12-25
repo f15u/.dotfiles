@@ -19,7 +19,8 @@ let
   in
   {
     inherit controlList;
-    package = pkgs.vscodium.overrideAttrs (old: {
+    # Editing product.json breaks the app's code signature on darwin ("damaged"), so the patch is linux only.
+    package = if isDarwin then pkgs.vscodium else pkgs.vscodium.overrideAttrs (old: {
       nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.jq ];
       postInstall = (old.postInstall or "") + ''
         p=$out/${productJson}
@@ -44,22 +45,6 @@ in
       Unit.Description = "Filtered VSCodium extension control list";
       Service.ExecStart = "${pkgs.busybox}/bin/busybox httpd -f -p 127.0.0.1:${controlPort} -h ${controlList}";
       Install.WantedBy = [ "default.target" ];
-    };
-
-    launchd.agents.vscodium-extension-control = lib.mkIf isDarwin {
-      enable = true;
-      config = {
-        ProgramArguments = [
-          "${pkgs.miniserve}/bin/miniserve"
-          "--interfaces"
-          "127.0.0.1"
-          "--port"
-          controlPort
-          "${controlList}"
-        ];
-        RunAtLoad = true;
-        KeepAlive = true;
-      };
     };
 
     programs.vscodium = {
@@ -245,8 +230,9 @@ in
           ++ (with pkgs.vscode-marketplace; [
             atoolz.htmx-vscode-toolkit # open-vsx missing
             orta.vscode-twoslash-queries # open-vsx behind
-            typescriptteam.native-preview # open-vsx stale
           ])
+          # flagged by the Eclipse control list, whose override needs the product.json patch
+          ++ lib.optionals (!isDarwin) [pkgs.vscode-marketplace.typescriptteam.native-preview]
         # ++ [
         #   # nightly — nix-vscode-extensions cache stale, old VSIX purged from CDN
         #   # manually pinned to current version; update hash periodically
