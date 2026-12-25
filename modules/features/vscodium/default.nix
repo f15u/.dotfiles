@@ -33,10 +33,20 @@ in
   flake.modules.darwin.vscodium = { pkgs, ... }: {
     environment.systemPackages = [ (mk pkgs).package ];
 
-    # The product.json patch invalidates the bundle seal ("damaged"); re-seal ad hoc after each app sync and drop the quarantine flag Gatekeeper rejects ad hoc signatures under.
+    # The product.json patch breaks the bundle seal, so re-seal ad hoc after each app sync.
+    # Gatekeeper caches a launch verdict per bundle inode and never refreshes it, and rsync keeps the
+    # inode, so a "rejected" verdict from a launch while unsealed sticks forever. Seal a staged copy
+    # and swap it in, so the bundle gets a new inode that is never launched unsealed.
     system.activationScripts.postActivation.text = ''
-      /usr/bin/xattr -dr com.apple.quarantine "/Applications/Nix Apps/VSCodium.app" || true
-      /usr/bin/codesign --force --deep --sign - --preserve-metadata=entitlements "/Applications/Nix Apps/VSCodium.app"
+      app="/Applications/Nix Apps/VSCodium.app"
+      stage=$(/usr/bin/mktemp -d)
+      /bin/cp -R "$app" "$stage/VSCodium.app"
+      /bin/chmod -R u+w "$stage/VSCodium.app"
+      /usr/bin/codesign --force --deep --sign - --preserve-metadata=entitlements "$stage/VSCodium.app"
+      /bin/chmod -R a-w "$stage/VSCodium.app"
+      /bin/rm -rf "$app"
+      /bin/mv "$stage/VSCodium.app" "$app"
+      /bin/rmdir "$stage"
     '';
   };
 
