@@ -95,6 +95,10 @@ in {
         # never get a path to root.
         services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
 
+        # Only declared keys log in: f15u (and the agents running as it) cannot
+        # add a persistent key via ~/.ssh/authorized_keys.
+        services.openssh.authorizedKeysFiles = lib.mkForce ["/etc/ssh/authorized_keys.d/%u"];
+
         # A Nix trusted user can run root code through the daemon (post-build-hook),
         # and root reads /etc/opnix-token. Agents run as f15u, so f15u must not be
         # trusted, and wheel gives nothing here (the account has no password).
